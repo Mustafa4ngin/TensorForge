@@ -1,0 +1,371 @@
+#include "tensorforge/tensor.hpp"
+#include <cmath>
+#include <sstream>
+#include <iomanip>
+#include <algorithm>
+#include <queue>
+#include <unordered_set>
+#include <cassert>
+
+namespace tf {
+
+Tensor::Tensor() : dtype_(DType::Float32), requires_grad_(false) {}
+
+Tensor::Tensor(const Shape& shape, DType dtype)
+    : storage_(shape.numel(), dtype),
+      shape_(shape),
+      dtype_(dtype),
+      requires_grad_(false) {
+    storage_.fill_zero();
+}
+
+Tensor Tensor::zeros(const Shape& shape, DType dtype) {
+    return Tensor(shape, dtype);
+}
+
+Tensor Tensor::ones(const Shape& shape, DType dtype) {
+    Tensor t(shape, dtype);
+    float* p = t.data_ptr();
+    for (size_t i = 0; i < t.numel(); ++i) p[i] = 1.0f;
+    return t;
+}
+
+Tensor Tensor::full(const Shape& shape, float val, DType dtype) {
+    Tensor t(shape, dtype);
+    float* p = t.data_ptr();
+    for (size_t i = 0; i < t.numel(); ++i) p[i] = val;
+    return t;
+}
+
+Tensor Tensor::arange(float start, float end, float step) {
+    if (step == 0) throw std::invalid_argument("Step cannot be zero");
+    std::vector<float> vals;
+    if (step > 0) {
+        for (float v = start; v < end; v += step) vals.push_back(v);
+    } else {
+        for (float v = start; v > end; v += step) vals.push_back(v);
+    }
+    Tensor t({vals.size()});
+    float* p = t.data_ptr();
+    for (size_t i = 0; i < vals.size(); ++i) p[i] = vals[i];
+    return t;
+}
+
+Tensor Tensor::linspace(float start, float end, size_t steps) {
+    Tensor t({steps});
+    float* p = t.data_ptr();
+    if (steps == 1) {
+        p[0] = start;
+        return t;
+    }
+    float delta = (end - start) / static_cast<float>(steps - 1);
+    for (size_t i = 0; i < steps; ++i) {
+        p[i] = start + delta * static_cast<float>(i);
+    }
+    return t;
+}
+
+Tensor Tensor::eye(size_t n, DType dtype) {
+    Tensor t({n, n}, dtype);
+    float* p = t.data_ptr();
+    for (size_t i = 0; i < n; ++i) {
+        p[i * n + i] = 1.0f;
+    }
+    return t;
+}
+
+Tensor Tensor::from_vector(const std::vector<float>& data, const Shape& shape) {
+    if (data.size() != shape.numel()) {
+        throw std::invalid_argument(
+            "Data size " + std::to_string(data.size()) +
+            " does not match shape " + shape.to_string() +
+            " (numel=" + std::to_string(shape.numel()) + ")");
+    }
+    Tensor t(shape);
+    float* p = t.data_ptr();
+    for (size_t i = 0; i < data.size(); ++i) p[i] = data[i];
+    return t;
+}
+
+Tensor Tensor::scalar(float val, DType dtype) {
+    Tensor t(Shape({}), dtype);
+    t.data_ptr()[0] = val;
+    return t;
+}
+
+const Shape& Tensor::shape() const { return shape_; }
+DType Tensor::dtype() const { return dtype_; }
+size_t Tensor::ndim() const { return shape_.ndim(); }
+size_t Tensor::numel() const { return shape_.numel(); }
+size_t Tensor::dim(int axis) const { return shape_.dim(axis); }
+
+size_t Tensor::flat_index(const std::vector<size_t>& indices) const {
+    if (indices.size() != shape_.ndim()) {
+        throw std::invalid_argument("Index dimensions mismatch");
+    }
+    const auto& strides = shape_.strides();
+    size_t idx = 0;
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (indices[i] >= shape_.dims()[i]) {
+            throw std::out_of_range(
+                "Index " + std::to_string(indices[i]) +
+                " out of range for dimension " + std::to_string(i) +
+                " with size " + std::to_string(shape_.dims()[i]));
+        }
+        idx += indices[i] * strides[i];
+    }
+    return idx;
+}
+
+float& Tensor::at_flat(size_t idx) {
+    if (idx >= numel()) throw std::out_of_range("Flat index out of range");
+    return data_ptr()[idx];
+}
+
+float Tensor::at_flat(size_t idx) const {
+    if (idx >= numel()) throw std::out_of_range("Flat index out of range");
+    return data_ptr()[idx];
+}
+
+float& Tensor::at(const std::vector<size_t>& indices) {
+    return data_ptr()[flat_index(indices)];
+}
+
+float Tensor::at(const std::vector<size_t>& indices) const {
+    return data_ptr()[flat_index(indices)];
+}
+
+float Tensor::item() const {
+    if (numel() != 1) {
+        throw std::runtime_error(
+            "item() requires tensor with exactly 1 element, got " +
+            std::to_string(numel()));
+    }
+    return data_ptr()[0];
+}
+
+float* Tensor::data_ptr() {
+    return storage_.data<float>();
+}
+
+const float* Tensor::data_ptr() const {
+    return storage_.data<float>();
+}
+
+Tensor Tensor::reshape(const std::vector<size_t>& new_shape) const {
+    Shape ns = shape_.reshape(new_shape);
+    Tensor t;
+    t.storage_ = storage_;
+    t.shape_ = ns;
+    t.dtype_ = dtype_;
+    t.requires_grad_ = requires_grad_;
+    return t;
+}
+
+Tensor Tensor::view(const std::vector<size_t>& new_shape) const {
+    return reshape(new_shape);
+}
+
+Tensor Tensor::flatten() const {
+    return reshape({numel()});
+}
+
+Tensor Tensor::squeeze() const {
+    Shape ns = shape_.squeeze();
+    Tensor t;
+    t.storage_ = storage_;
+    t.shape_ = ns;
+    t.dtype_ = dtype_;
+    t.requires_grad_ = requires_grad_;
+    return t;
+}
+
+Tensor Tensor::unsqueeze(int axis) const {
+    Shape ns = shape_.unsqueeze(axis);
+    Tensor t;
+    t.storage_ = storage_;
+    t.shape_ = ns;
+    t.dtype_ = dtype_;
+    t.requires_grad_ = requires_grad_;
+    return t;
+}
+
+Tensor Tensor::clone() const {
+    Tensor t;
+    t.storage_ = storage_.clone();
+    t.shape_ = shape_;
+    t.dtype_ = dtype_;
+    t.requires_grad_ = requires_grad_;
+    return t;
+}
+
+Tensor Tensor::contiguous() const {
+    if (is_contiguous()) return *this;
+    return clone();
+}
+
+bool Tensor::is_contiguous() const {
+    return shape_.is_contiguous();
+}
+
+bool Tensor::requires_grad() const { return requires_grad_; }
+
+void Tensor::set_requires_grad(bool req) { requires_grad_ = req; }
+
+Tensor& Tensor::grad() {
+    if (!grad_) {
+        grad_ = std::make_shared<Tensor>(shape_, dtype_);
+    }
+    return *grad_;
+}
+
+const Tensor& Tensor::grad() const {
+    if (!grad_) {
+        throw std::runtime_error("No gradient computed for this tensor");
+    }
+    return *grad_;
+}
+
+bool Tensor::has_grad() const { return grad_ != nullptr; }
+
+void Tensor::zero_grad() {
+    if (grad_) {
+        grad_->zero_();
+    }
+}
+
+void Tensor::set_grad_fn(std::shared_ptr<GradFn> fn) {
+    grad_fn_ = std::move(fn);
+}
+
+std::shared_ptr<GradFn> Tensor::grad_fn() const {
+    return grad_fn_;
+}
+
+void Tensor::backward() {
+    if (numel() != 1) {
+        throw std::runtime_error("backward() requires scalar tensor");
+    }
+    Tensor grad_out = Tensor::ones(shape_, dtype_);
+    backward(grad_out);
+}
+
+void Tensor::backward(const Tensor& grad_output) {
+    // Topological sort of computation graph
+    std::vector<GradFn*> topo_order;
+    std::unordered_set<GradFn*> visited;
+
+    std::function<void(GradFn*)> build_topo = [&](GradFn* fn) {
+        if (!fn || visited.count(fn)) return;
+        visited.insert(fn);
+        for (auto& next : fn->next_functions) {
+            build_topo(next.get());
+        }
+        topo_order.push_back(fn);
+    };
+
+    // Accumulate gradient for this tensor
+    if (!grad_) {
+        grad_ = std::make_shared<Tensor>(shape_, dtype_);
+    }
+    float* gp = grad_->data_ptr();
+    const float* gop = grad_output.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) {
+        gp[i] += gop[i];
+    }
+
+    if (grad_fn_) {
+        build_topo(grad_fn_.get());
+    }
+
+    // Reverse topological order
+    std::reverse(topo_order.begin(), topo_order.end());
+
+    // Map from GradFn* to accumulated gradient
+    std::unordered_map<GradFn*, Tensor> grad_map;
+    if (grad_fn_) {
+        grad_map[grad_fn_.get()] = grad_output;
+    }
+
+    for (auto* fn : topo_order) {
+        auto it = grad_map.find(fn);
+        if (it == grad_map.end()) continue;
+
+        auto grads = fn->apply(it->second);
+
+        for (size_t i = 0; i < fn->next_functions.size() && i < grads.size(); ++i) {
+            if (fn->next_functions[i]) {
+                auto& next_grad = grad_map[fn->next_functions[i].get()];
+                if (next_grad.numel() == 0) {
+                    next_grad = grads[i];
+                } else {
+                    float* np = next_grad.data_ptr();
+                    const float* gip = grads[i].data_ptr();
+                    for (size_t j = 0; j < next_grad.numel(); ++j) {
+                        np[j] += gip[j];
+                    }
+                }
+            }
+            // Leaf tensors: accumulate gradient
+            if (i < fn->saved_tensors_ptrs.size() && fn->saved_tensors_ptrs[i]) {
+                Tensor* leaf = fn->saved_tensors_ptrs[i];
+                if (leaf->requires_grad() && !leaf->grad_fn()) {
+                    if (!leaf->grad_) {
+                        leaf->grad_ = std::make_shared<Tensor>(leaf->shape_, leaf->dtype_);
+                    }
+                    float* lp = leaf->grad_->data_ptr();
+                    const float* gip = grads[i].data_ptr();
+                    for (size_t j = 0; j < leaf->numel(); ++j) {
+                        lp[j] += gip[j];
+                    }
+                }
+            }
+        }
+    }
+}
+
+void Tensor::fill_(float val) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] = val;
+}
+
+void Tensor::zero_() {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] = 0.0f;
+}
+
+bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {
+    if (shape_ != other.shape_) return false;
+    const float* a = data_ptr();
+    const float* b = other.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) {
+        float diff = std::abs(a[i] - b[i]);
+        float threshold = atol + rtol * std::abs(b[i]);
+        if (diff > threshold) return false;
+    }
+    return true;
+}
+
+std::string Tensor::to_string() const {
+    std::ostringstream oss;
+    oss << "Tensor(shape=" << shape_.to_string()
+        << ", dtype=" << dtype_name(dtype_);
+    if (requires_grad_) oss << ", requires_grad=true";
+    if (numel() <= 20) {
+        oss << ", data=[";
+        const float* p = data_ptr();
+        for (size_t i = 0; i < numel(); ++i) {
+            if (i > 0) oss << ", ";
+            oss << std::fixed << std::setprecision(4) << p[i];
+        }
+        oss << "]";
+    }
+    oss << ")";
+    return oss.str();
+}
+
+std::ostream& operator<<(std::ostream& os, const Tensor& t) {
+    return os << t.to_string();
+}
+
+} // namespace tf

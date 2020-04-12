@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <stdexcept>
+#include <ostream>
 
 namespace tf {
 
@@ -40,6 +41,10 @@ inline bool dtype_is_floating(DType dt) {
 
 inline bool dtype_is_integer(DType dt) {
     return dt == DType::Int32 || dt == DType::Int64;
+}
+
+inline std::ostream& operator<<(std::ostream& os, DType dt) {
+    return os << dtype_name(dt);
 }
 
 } // namespace tf
