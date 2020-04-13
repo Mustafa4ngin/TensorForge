@@ -1,0 +1,241 @@
+#include "tensorforge/ops.hpp"
+#include <algorithm>
+#include <stdexcept>
+#include <cmath>
+
+namespace tf {
+
+namespace {
+
+void check_same_shape(const Tensor& a, const Tensor& b, const char* op) {
+    if (a.shape() != b.shape()) {
+        throw std::invalid_argument(
+            std::string(op) + ": shape mismatch " +
+            a.shape().to_string() + " vs " + b.shape().to_string());
+    }
+}
+
+template <typename F>
+Tensor binary_op(const Tensor& a, const Tensor& b, F fn) {
+    Tensor result(a.shape(), a.dtype());
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+    size_t n = a.numel();
+    for (size_t i = 0; i < n; ++i) {
+        rp[i] = fn(ap[i], bp[i]);
+    }
+    return result;
+}
+
+template <typename F>
+Tensor unary_op(const Tensor& a, F fn) {
+    Tensor result(a.shape(), a.dtype());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    size_t n = a.numel();
+    for (size_t i = 0; i < n; ++i) {
+        rp[i] = fn(ap[i]);
+    }
+    return result;
+}
+
+template <typename F>
+Tensor scalar_op_right(const Tensor& a, float s, F fn) {
+    Tensor result(a.shape(), a.dtype());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    size_t n = a.numel();
+    for (size_t i = 0; i < n; ++i) {
+        rp[i] = fn(ap[i], s);
+    }
+    return result;
+}
+
+template <typename F>
+Tensor scalar_op_left(float s, const Tensor& a, F fn) {
+    Tensor result(a.shape(), a.dtype());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    size_t n = a.numel();
+    for (size_t i = 0; i < n; ++i) {
+        rp[i] = fn(s, ap[i]);
+    }
+    return result;
+}
+
+} // anonymous namespace
+
+// Binary operations
+Tensor add(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "add");
+    return binary_op(a, b, [](float x, float y) { return x + y; });
+}
+
+Tensor sub(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "sub");
+    return binary_op(a, b, [](float x, float y) { return x - y; });
+}
+
+Tensor mul(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "mul");
+    return binary_op(a, b, [](float x, float y) { return x * y; });
+}
+
+Tensor div(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "div");
+    return binary_op(a, b, [](float x, float y) { return x / y; });
+}
+
+Tensor pow(const Tensor& a, float exponent) {
+    return scalar_op_right(a, exponent, [](float x, float e) { return std::pow(x, e); });
+}
+
+// Scalar-tensor
+Tensor add(const Tensor& a, float s) {
+    return scalar_op_right(a, s, [](float x, float y) { return x + y; });
+}
+
+Tensor sub(const Tensor& a, float s) {
+    return scalar_op_right(a, s, [](float x, float y) { return x - y; });
+}
+
+Tensor mul(const Tensor& a, float s) {
+    return scalar_op_right(a, s, [](float x, float y) { return x * y; });
+}
+
+Tensor div(const Tensor& a, float s) {
+    return scalar_op_right(a, s, [](float x, float y) { return x / y; });
+}
+
+Tensor add(float s, const Tensor& a) {
+    return scalar_op_left(s, a, [](float x, float y) { return x + y; });
+}
+
+Tensor sub(float s, const Tensor& a) {
+    return scalar_op_left(s, a, [](float x, float y) { return x - y; });
+}
+
+Tensor mul(float s, const Tensor& a) {
+    return scalar_op_left(s, a, [](float x, float y) { return x * y; });
+}
+
+Tensor div(float s, const Tensor& a) {
+    return scalar_op_left(s, a, [](float x, float y) { return x / y; });
+}
+
+// Unary operations
+Tensor neg(const Tensor& a) {
+    return unary_op(a, [](float x) { return -x; });
+}
+
+Tensor abs(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::abs(x); });
+}
+
+Tensor sqrt(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::sqrt(x); });
+}
+
+Tensor exp(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::exp(x); });
+}
+
+Tensor log(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::log(x); });
+}
+
+Tensor log2(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::log2(x); });
+}
+
+Tensor sin(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::sin(x); });
+}
+
+Tensor cos(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::cos(x); });
+}
+
+Tensor tanh(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::tanh(x); });
+}
+
+Tensor sigmoid(const Tensor& a) {
+    return unary_op(a, [](float x) { return 1.0f / (1.0f + std::exp(-x)); });
+}
+
+Tensor relu(const Tensor& a) {
+    return unary_op(a, [](float x) { return x > 0.0f ? x : 0.0f; });
+}
+
+Tensor leaky_relu(const Tensor& a, float negative_slope) {
+    return scalar_op_right(a, negative_slope,
+        [](float x, float ns) { return x > 0.0f ? x : ns * x; });
+}
+
+Tensor clamp(const Tensor& a, float min_val, float max_val) {
+    Tensor result(a.shape(), a.dtype());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    for (size_t i = 0; i < a.numel(); ++i) {
+        rp[i] = std::max(min_val, std::min(max_val, ap[i]));
+    }
+    return result;
+}
+
+Tensor sign(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        if (x > 0.0f) return 1.0f;
+        if (x < 0.0f) return -1.0f;
+        return 0.0f;
+    });
+}
+
+Tensor reciprocal(const Tensor& a) {
+    return unary_op(a, [](float x) { return 1.0f / x; });
+}
+
+Tensor square(const Tensor& a) {
+    return unary_op(a, [](float x) { return x * x; });
+}
+
+// Comparison
+Tensor eq(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "eq");
+    return binary_op(a, b, [](float x, float y) { return x == y ? 1.0f : 0.0f; });
+}
+
+Tensor ne(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "ne");
+    return binary_op(a, b, [](float x, float y) { return x != y ? 1.0f : 0.0f; });
+}
+
+Tensor gt(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "gt");
+    return binary_op(a, b, [](float x, float y) { return x > y ? 1.0f : 0.0f; });
+}
+
+Tensor lt(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "lt");
+    return binary_op(a, b, [](float x, float y) { return x < y ? 1.0f : 0.0f; });
+}
+
+Tensor ge(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "ge");
+    return binary_op(a, b, [](float x, float y) { return x >= y ? 1.0f : 0.0f; });
+}
+
+Tensor le(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "le");
+    return binary_op(a, b, [](float x, float y) { return x <= y ? 1.0f : 0.0f; });
+}
+
+// Operator overloads
+Tensor operator+(const Tensor& a, const Tensor& b) { return add(a, b); }
+Tensor operator-(const Tensor& a, const Tensor& b) { return sub(a, b); }
+Tensor operator*(const Tensor& a, const Tensor& b) { return mul(a, b); }
+Tensor operator/(const Tensor& a, const Tensor& b) { return div(a, b); }
+Tensor operator-(const Tensor& a) { return neg(a); }
+
+} // namespace tf

@@ -1,0 +1,58 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+#include <cmath>
+
+namespace tf {
+
+// Element-wise binary operations
+Tensor add(const Tensor& a, const Tensor& b);
+Tensor sub(const Tensor& a, const Tensor& b);
+Tensor mul(const Tensor& a, const Tensor& b);
+Tensor div(const Tensor& a, const Tensor& b);
+Tensor pow(const Tensor& a, float exponent);
+
+// Scalar-tensor operations
+Tensor add(const Tensor& a, float scalar);
+Tensor sub(const Tensor& a, float scalar);
+Tensor mul(const Tensor& a, float scalar);
+Tensor div(const Tensor& a, float scalar);
+Tensor add(float scalar, const Tensor& a);
+Tensor sub(float scalar, const Tensor& a);
+Tensor mul(float scalar, const Tensor& a);
+Tensor div(float scalar, const Tensor& a);
+
+// Element-wise unary operations
+Tensor neg(const Tensor& a);
+Tensor abs(const Tensor& a);
+Tensor sqrt(const Tensor& a);
+Tensor exp(const Tensor& a);
+Tensor log(const Tensor& a);
+Tensor log2(const Tensor& a);
+Tensor sin(const Tensor& a);
+Tensor cos(const Tensor& a);
+Tensor tanh(const Tensor& a);
+Tensor sigmoid(const Tensor& a);
+Tensor relu(const Tensor& a);
+Tensor leaky_relu(const Tensor& a, float negative_slope = 0.01f);
+Tensor clamp(const Tensor& a, float min_val, float max_val);
+Tensor sign(const Tensor& a);
+Tensor reciprocal(const Tensor& a);
+Tensor square(const Tensor& a);
+
+// Comparison (return float tensors: 1.0 for true, 0.0 for false)
+Tensor eq(const Tensor& a, const Tensor& b);
+Tensor ne(const Tensor& a, const Tensor& b);
+Tensor gt(const Tensor& a, const Tensor& b);
+Tensor lt(const Tensor& a, const Tensor& b);
+Tensor ge(const Tensor& a, const Tensor& b);
+Tensor le(const Tensor& a, const Tensor& b);
+
+// Operator overloads
+Tensor operator+(const Tensor& a, const Tensor& b);
+Tensor operator-(const Tensor& a, const Tensor& b);
+Tensor operator*(const Tensor& a, const Tensor& b);
+Tensor operator/(const Tensor& a, const Tensor& b);
+Tensor operator-(const Tensor& a);
+
+} // namespace tf
