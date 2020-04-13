@@ -158,7 +158,7 @@ TEST(arena_reset) {
 
 TEST(arena_reuse_after_reset) {
     Arena arena(4096);
-    void* p1 = arena.allocate(100);
+    (void)arena.allocate(100);
     arena.reset();
     void* p2 = arena.allocate(100);
     ASSERT_TRUE(p2 != nullptr);
