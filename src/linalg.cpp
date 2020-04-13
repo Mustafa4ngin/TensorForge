@@ -1,0 +1,372 @@
+#include "tensorforge/linalg.hpp"
+#include <cmath>
+#include <stdexcept>
+#include <algorithm>
+
+namespace tf {
+
+Tensor matmul(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 2 || b.ndim() != 2) {
+        throw std::invalid_argument("matmul requires 2D tensors");
+    }
+    size_t M = a.dim(0), K = a.dim(1);
+    size_t K2 = b.dim(0), N = b.dim(1);
+    if (K != K2) {
+        throw std::invalid_argument(
+            "matmul: inner dimensions mismatch (" +
+            std::to_string(K) + " vs " + std::to_string(K2) + ")");
+    }
+
+    Tensor result = Tensor::zeros({M, N});
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+
+    // Standard O(M*N*K) with loop reordering for cache efficiency
+    for (size_t i = 0; i < M; ++i) {
+        for (size_t k = 0; k < K; ++k) {
+            float a_ik = ap[i * K + k];
+            for (size_t j = 0; j < N; ++j) {
+                rp[i * N + j] += a_ik * bp[k * N + j];
+            }
+        }
+    }
+    return result;
+}
+
+Tensor matvec(const Tensor& mat, const Tensor& vec) {
+    if (mat.ndim() != 2 || vec.ndim() != 1) {
+        throw std::invalid_argument("matvec requires 2D matrix and 1D vector");
+    }
+    size_t M = mat.dim(0), K = mat.dim(1);
+    if (K != vec.dim(0)) {
+        throw std::invalid_argument("matvec: dimension mismatch");
+    }
+
+    Tensor result = Tensor::zeros({M});
+    const float* mp = mat.data_ptr();
+    const float* vp = vec.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i = 0; i < M; ++i) {
+        float sum = 0;
+        for (size_t j = 0; j < K; ++j) {
+            sum += mp[i * K + j] * vp[j];
+        }
+        rp[i] = sum;
+    }
+    return result;
+}
+
+Tensor outer(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 1 || b.ndim() != 1) {
+        throw std::invalid_argument("outer requires 1D tensors");
+    }
+    size_t M = a.dim(0), N = b.dim(0);
+    Tensor result({M, N});
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i = 0; i < M; ++i) {
+        for (size_t j = 0; j < N; ++j) {
+            rp[i * N + j] = ap[i] * bp[j];
+        }
+    }
+    return result;
+}
+
+float dot(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 1 || b.ndim() != 1 || a.dim(0) != b.dim(0)) {
+        throw std::invalid_argument("dot requires 1D tensors of same size");
+    }
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float sum = 0;
+    for (size_t i = 0; i < a.numel(); ++i) {
+        sum += ap[i] * bp[i];
+    }
+    return sum;
+}
+
+Tensor transpose(const Tensor& a) {
+    if (a.ndim() != 2) {
+        throw std::invalid_argument("transpose requires 2D tensor");
+    }
+    size_t M = a.dim(0), N = a.dim(1);
+    Tensor result({N, M});
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i = 0; i < M; ++i) {
+        for (size_t j = 0; j < N; ++j) {
+            rp[j * M + i] = ap[i * N + j];
+        }
+    }
+    return result;
+}
+
+float trace(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("trace requires square matrix");
+    }
+    size_t n = a.dim(0);
+    const float* p = a.data_ptr();
+    float sum = 0;
+    for (size_t i = 0; i < n; ++i) {
+        sum += p[i * n + i];
+    }
+    return sum;
+}
+
+LUResult lu(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("LU requires square matrix");
+    }
+    size_t n = a.dim(0);
+
+    // Work on a copy
+    Tensor work = a.clone();
+    float* wp = work.data_ptr();
+
+    std::vector<size_t> pivot(n);
+    for (size_t i = 0; i < n; ++i) pivot[i] = i;
+    int sign = 1;
+
+    for (size_t k = 0; k < n; ++k) {
+        // Find pivot: row with max abs value in column k, from row k downward
+        size_t max_row = k;
+        float max_val = std::abs(wp[k * n + k]);
+        for (size_t i = k + 1; i < n; ++i) {
+            float v = std::abs(wp[i * n + k]);
+            if (v > max_val) {
+                max_val = v;
+                max_row = i;
+            }
+        }
+
+        if (max_val < 1e-12f) {
+            throw std::runtime_error("LU: matrix is singular (or nearly singular)");
+        }
+
+        // Swap rows k and max_row
+        if (max_row != k) {
+            std::swap(pivot[k], pivot[max_row]);
+            sign = -sign;
+            for (size_t j = 0; j < n; ++j) {
+                std::swap(wp[k * n + j], wp[max_row * n + j]);
+            }
+        }
+
+        // Eliminate below diagonal
+        for (size_t i = k + 1; i < n; ++i) {
+            float factor = wp[i * n + k] / wp[k * n + k];
+            wp[i * n + k] = factor; // store L factor in place
+            for (size_t j = k + 1; j < n; ++j) {
+                wp[i * n + j] -= factor * wp[k * n + j];
+            }
+        }
+    }
+
+    // Extract L and U
+    Tensor L = Tensor::eye(n);
+    Tensor U = Tensor::zeros({n, n});
+    float* lp = L.data_ptr();
+    float* up = U.data_ptr();
+
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j < n; ++j) {
+            if (i > j) {
+                lp[i * n + j] = wp[i * n + j];
+            } else {
+                up[i * n + j] = wp[i * n + j];
+            }
+        }
+    }
+
+    return {L, U, pivot, sign};
+}
+
+float det(const Tensor& a) {
+    auto [L, U, pivot, sign] = lu(a);
+    size_t n = a.dim(0);
+    const float* up = U.data_ptr();
+    float d = static_cast<float>(sign);
+    for (size_t i = 0; i < n; ++i) {
+        d *= up[i * n + i];
+    }
+    return d;
+}
+
+Tensor inverse(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("inverse requires square matrix");
+    }
+    size_t n = a.dim(0);
+
+    // Solve A * X = I, column by column
+    Tensor result({n, n});
+    float* rp = result.data_ptr();
+
+    auto [L, U, pivot, sign] = lu(a);
+    const float* lp = L.data_ptr();
+    const float* up = U.data_ptr();
+
+    for (size_t col = 0; col < n; ++col) {
+        // Set up permuted identity column
+        std::vector<float> b(n, 0.0f);
+        b[col] = 1.0f;
+
+        // Apply pivot permutation
+        std::vector<float> pb(n);
+        for (size_t i = 0; i < n; ++i) {
+            pb[i] = b[pivot[i]];
+        }
+
+        // Forward substitution: Ly = Pb
+        std::vector<float> y(n);
+        for (size_t i = 0; i < n; ++i) {
+            float sum = pb[i];
+            for (size_t j = 0; j < i; ++j) {
+                sum -= lp[i * n + j] * y[j];
+            }
+            y[i] = sum; // L has 1s on diagonal
+        }
+
+        // Back substitution: Ux = y
+        std::vector<float> x(n);
+        for (int i = static_cast<int>(n) - 1; i >= 0; --i) {
+            float sum = y[i];
+            for (size_t j = i + 1; j < n; ++j) {
+                sum -= up[i * n + j] * x[j];
+            }
+            x[i] = sum / up[i * n + i];
+        }
+
+        for (size_t i = 0; i < n; ++i) {
+            rp[i * n + col] = x[i];
+        }
+    }
+    return result;
+}
+
+Tensor solve(const Tensor& A, const Tensor& b) {
+    if (A.ndim() != 2 || A.dim(0) != A.dim(1)) {
+        throw std::invalid_argument("solve: A must be square");
+    }
+    if (b.ndim() != 1 || b.dim(0) != A.dim(0)) {
+        throw std::invalid_argument("solve: b must be 1D with matching size");
+    }
+
+    size_t n = A.dim(0);
+    auto [L, U, pivot, sign] = lu(A);
+    const float* lp = L.data_ptr();
+    const float* up = U.data_ptr();
+    const float* bp = b.data_ptr();
+
+    // Apply permutation
+    std::vector<float> pb(n);
+    for (size_t i = 0; i < n; ++i) {
+        pb[i] = bp[pivot[i]];
+    }
+
+    // Forward substitution
+    std::vector<float> y(n);
+    for (size_t i = 0; i < n; ++i) {
+        float sum = pb[i];
+        for (size_t j = 0; j < i; ++j) {
+            sum -= lp[i * n + j] * y[j];
+        }
+        y[i] = sum;
+    }
+
+    // Back substitution
+    Tensor x({n});
+    float* xp = x.data_ptr();
+    for (int i = static_cast<int>(n) - 1; i >= 0; --i) {
+        float sum = y[i];
+        for (size_t j = i + 1; j < n; ++j) {
+            sum -= up[i * n + j] * xp[j];
+        }
+        xp[i] = sum / up[i * n + i];
+    }
+    return x;
+}
+
+Tensor cholesky(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("cholesky requires square matrix");
+    }
+    size_t n = a.dim(0);
+    Tensor L = Tensor::zeros({n, n});
+    const float* ap = a.data_ptr();
+    float* lp = L.data_ptr();
+
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j <= i; ++j) {
+            float sum = 0;
+            if (j == i) {
+                for (size_t k = 0; k < j; ++k) {
+                    sum += lp[j * n + k] * lp[j * n + k];
+                }
+                float val = ap[i * n + j] - sum;
+                if (val <= 0) {
+                    throw std::runtime_error("cholesky: matrix is not positive definite");
+                }
+                lp[i * n + j] = std::sqrt(val);
+            } else {
+                for (size_t k = 0; k < j; ++k) {
+                    sum += lp[i * n + k] * lp[j * n + k];
+                }
+                lp[i * n + j] = (ap[i * n + j] - sum) / lp[j * n + j];
+            }
+        }
+    }
+    return L;
+}
+
+float frobenius_norm(const Tensor& a) {
+    if (a.ndim() != 2) {
+        throw std::invalid_argument("frobenius_norm requires 2D tensor");
+    }
+    const float* p = a.data_ptr();
+    float sum = 0;
+    for (size_t i = 0; i < a.numel(); ++i) {
+        sum += p[i] * p[i];
+    }
+    return std::sqrt(sum);
+}
+
+Tensor bmm(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 3 || b.ndim() != 3) {
+        throw std::invalid_argument("bmm requires 3D tensors");
+    }
+    size_t B = a.dim(0), M = a.dim(1), K = a.dim(2);
+    size_t B2 = b.dim(0), K2 = b.dim(1), N = b.dim(2);
+    if (B != B2 || K != K2) {
+        throw std::invalid_argument("bmm: batch or inner dimension mismatch");
+    }
+
+    Tensor result = Tensor::zeros({B, M, N});
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t batch = 0; batch < B; ++batch) {
+        const float* a_batch = ap + batch * M * K;
+        const float* b_batch = bp + batch * K * N;
+        float* r_batch = rp + batch * M * N;
+
+        for (size_t i = 0; i < M; ++i) {
+            for (size_t k = 0; k < K; ++k) {
+                float a_ik = a_batch[i * K + k];
+                for (size_t j = 0; j < N; ++j) {
+                    r_batch[i * N + j] += a_ik * b_batch[k * N + j];
+                }
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace tf

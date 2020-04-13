@@ -1,0 +1,55 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+#include <utility>
+
+namespace tf {
+
+// Matrix multiplication
+Tensor matmul(const Tensor& a, const Tensor& b);
+
+// Matrix-vector product
+Tensor matvec(const Tensor& mat, const Tensor& vec);
+
+// Outer product
+Tensor outer(const Tensor& a, const Tensor& b);
+
+// Dot product
+float dot(const Tensor& a, const Tensor& b);
+
+// Transpose (2D)
+Tensor transpose(const Tensor& a);
+
+// Trace
+float trace(const Tensor& a);
+
+// LU decomposition with partial pivoting
+// Returns (L, U, P) where PA = LU
+struct LUResult {
+    Tensor L;
+    Tensor U;
+    std::vector<size_t> pivot;
+    int sign; // determinant sign from pivoting
+};
+LUResult lu(const Tensor& a);
+
+// Determinant via LU decomposition
+float det(const Tensor& a);
+
+// Matrix inverse via LU decomposition
+Tensor inverse(const Tensor& a);
+
+// Solve linear system Ax = b using LU
+Tensor solve(const Tensor& A, const Tensor& b);
+
+// Cholesky decomposition (for symmetric positive-definite matrices)
+// Returns lower triangular L where A = L * L^T
+Tensor cholesky(const Tensor& a);
+
+// Frobenius norm of a matrix
+float frobenius_norm(const Tensor& a);
+
+// Batch matrix multiply (3D tensors: [B, M, K] x [B, K, N] -> [B, M, N])
+Tensor bmm(const Tensor& a, const Tensor& b);
+
+} // namespace tf
