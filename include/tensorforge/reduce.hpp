@@ -1,0 +1,37 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+
+namespace tf {
+
+// Full reductions (returns scalar)
+Tensor sum(const Tensor& a);
+Tensor mean(const Tensor& a);
+Tensor max(const Tensor& a);
+Tensor min(const Tensor& a);
+Tensor prod(const Tensor& a);
+float variance(const Tensor& a);
+float std_dev(const Tensor& a);
+
+// Axis reductions
+Tensor sum(const Tensor& a, int axis, bool keepdim = false);
+Tensor mean(const Tensor& a, int axis, bool keepdim = false);
+Tensor max(const Tensor& a, int axis, bool keepdim = false);
+Tensor min(const Tensor& a, int axis, bool keepdim = false);
+
+// Argmax/argmin (return indices as float tensor)
+Tensor argmax(const Tensor& a);
+Tensor argmin(const Tensor& a);
+Tensor argmax(const Tensor& a, int axis);
+Tensor argmin(const Tensor& a, int axis);
+
+// Norm
+float norm(const Tensor& a, float p = 2.0f);
+Tensor norm(const Tensor& a, float p, int axis, bool keepdim = false);
+
+// Logical
+bool all(const Tensor& a);
+bool any(const Tensor& a);
+size_t count_nonzero(const Tensor& a);
+
+} // namespace tf
