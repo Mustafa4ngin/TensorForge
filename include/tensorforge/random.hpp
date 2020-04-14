@@ -1,0 +1,39 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+#include <random>
+
+namespace tf {
+
+class RandomEngine {
+public:
+    static RandomEngine& instance();
+
+    void seed(uint64_t s);
+    uint64_t get_seed() const;
+
+    float uniform(float low = 0.0f, float high = 1.0f);
+    float normal(float mean = 0.0f, float std = 1.0f);
+
+    std::mt19937_64& generator();
+
+private:
+    RandomEngine();
+    std::mt19937_64 gen_;
+    uint64_t seed_;
+};
+
+// Random tensor factories
+Tensor randn(const Shape& shape);
+Tensor rand(const Shape& shape);
+Tensor randint(int low, int high, const Shape& shape);
+
+// Initialization schemes
+Tensor kaiming_uniform(size_t fan_in, size_t fan_out, const Shape& shape);
+Tensor kaiming_normal(size_t fan_in, const Shape& shape);
+Tensor xavier_uniform(size_t fan_in, size_t fan_out, const Shape& shape);
+Tensor xavier_normal(size_t fan_in, size_t fan_out, const Shape& shape);
+
+void manual_seed(uint64_t s);
+
+} // namespace tf
