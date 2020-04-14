@@ -1,0 +1,139 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+#include <vector>
+#include <string>
+#include <memory>
+
+namespace tf {
+namespace nn {
+
+// Base class for all layers
+class Module {
+public:
+    virtual ~Module() = default;
+    virtual Tensor forward(Tensor& input) = 0;
+    virtual std::vector<Tensor*> parameters() = 0;
+    virtual std::string name() const = 0;
+    virtual void train() { training_ = true; }
+    virtual void eval() { training_ = false; }
+    bool is_training() const { return training_; }
+    void zero_grad();
+protected:
+    bool training_ = true;
+};
+
+// Fully connected layer: y = xW^T + b
+class Linear : public Module {
+public:
+    Linear(size_t in_features, size_t out_features, bool use_bias = true);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "Linear"; }
+
+    Tensor weight; // [out_features, in_features]
+    Tensor bias;   // [out_features]
+    bool use_bias_;
+    size_t in_features_, out_features_;
+};
+
+// Activation layers
+class ReLU : public Module {
+public:
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "ReLU"; }
+};
+
+class Sigmoid : public Module {
+public:
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "Sigmoid"; }
+};
+
+class Tanh : public Module {
+public:
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "Tanh"; }
+};
+
+class LeakyReLU : public Module {
+public:
+    explicit LeakyReLU(float negative_slope = 0.01f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "LeakyReLU"; }
+private:
+    float negative_slope_;
+};
+
+// Softmax along last dimension
+class Softmax : public Module {
+public:
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "Softmax"; }
+};
+
+// Dropout
+class Dropout : public Module {
+public:
+    explicit Dropout(float p = 0.5f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "Dropout"; }
+private:
+    float p_;
+};
+
+// Batch normalization (1D)
+class BatchNorm1d : public Module {
+public:
+    explicit BatchNorm1d(size_t num_features, float eps = 1e-5f,
+                         float momentum = 0.1f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "BatchNorm1d"; }
+
+    Tensor gamma;  // scale
+    Tensor beta;   // shift
+    Tensor running_mean;
+    Tensor running_var;
+    float eps_;
+    float momentum_;
+    size_t num_features_;
+};
+
+// Sequential container
+class Sequential : public Module {
+public:
+    Sequential() = default;
+
+    template <typename... Layers>
+    Sequential(std::shared_ptr<Layers>... layers) {
+        (modules_.push_back(std::move(layers)), ...);
+    }
+
+    void add(std::shared_ptr<Module> module);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "Sequential"; }
+    void train() override;
+    void eval() override;
+
+    size_t size() const { return modules_.size(); }
+
+private:
+    std::vector<std::shared_ptr<Module>> modules_;
+};
+
+// Utility: compute softmax values
+Tensor softmax(const Tensor& input, int axis = -1);
+
+// Utility: log-softmax
+Tensor log_softmax(const Tensor& input, int axis = -1);
+
+} // namespace nn
+} // namespace tf
