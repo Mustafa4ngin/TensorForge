@@ -1,0 +1,471 @@
+#include "tensorforge/autograd.hpp"
+#include "tensorforge/ops.hpp"
+#include "tensorforge/linalg.hpp"
+#include "tensorforge/reduce.hpp"
+#include "tensorforge/broadcast.hpp"
+#include <cmath>
+#include <cassert>
+
+namespace tf {
+namespace autograd {
+
+namespace {
+
+// Helper to create output tensor with grad_fn
+Tensor make_output(const Shape& shape, std::shared_ptr<GradFn> fn) {
+    Tensor out(shape);
+    out.set_requires_grad(true);
+    out.set_grad_fn(std::move(fn));
+    return out;
+}
+
+} // anonymous namespace
+
+// ======== GradFn implementations ========
+
+class AddGradFn : public GradFn {
+public:
+    Shape shape_a, shape_b;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        Tensor ga = unbroadcast(grad, shape_a);
+        Tensor gb = unbroadcast(grad, shape_b);
+        return {ga, gb};
+    }
+};
+
+class SubGradFn : public GradFn {
+public:
+    Shape shape_a, shape_b;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        Tensor ga = unbroadcast(grad, shape_a);
+        Tensor gb = tf::neg(unbroadcast(grad, shape_b));
+        return {ga, gb};
+    }
+};
+
+class MulGradFn : public GradFn {
+public:
+    Shape shape_a, shape_b;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(a*b)/da = b*grad, d(a*b)/db = a*grad
+        Tensor ga = unbroadcast(tf::mul(grad, saved_tensors[1]), shape_a);
+        Tensor gb = unbroadcast(tf::mul(grad, saved_tensors[0]), shape_b);
+        return {ga, gb};
+    }
+};
+
+class DivGradFn : public GradFn {
+public:
+    Shape shape_a, shape_b;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(a/b)/da = grad/b
+        // d(a/b)/db = -a*grad/b^2
+        Tensor ga = unbroadcast(tf::div(grad, saved_tensors[1]), shape_a);
+        Tensor neg_a_grad = tf::neg(tf::mul(saved_tensors[0], grad));
+        Tensor b_sq = tf::mul(saved_tensors[1], saved_tensors[1]);
+        Tensor gb = unbroadcast(tf::div(neg_a_grad, b_sq), shape_b);
+        return {ga, gb};
+    }
+};
+
+class MatmulGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // C = A @ B
+        // dL/dA = dL/dC @ B^T
+        // dL/dB = A^T @ dL/dC
+        Tensor Bt = tf::transpose(saved_tensors[1]);
+        Tensor At = tf::transpose(saved_tensors[0]);
+        Tensor ga = tf::matmul(grad, Bt);
+        Tensor gb = tf::matmul(At, grad);
+        return {ga, gb};
+    }
+};
+
+class NegGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        return {tf::neg(grad)};
+    }
+};
+
+class ExpGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(exp(a))/da = exp(a) * grad
+        return {tf::mul(saved_tensors[0], grad)};
+    }
+};
+
+class LogGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(log(a))/da = grad / a
+        return {tf::div(grad, saved_tensors[0])};
+    }
+};
+
+class TanhGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(tanh(a))/da = (1 - tanh^2(a)) * grad
+        Tensor one = Tensor::ones(saved_tensors[0].shape());
+        Tensor tanh_sq = tf::mul(saved_tensors[0], saved_tensors[0]);
+        return {tf::mul(tf::sub(one, tanh_sq), grad)};
+    }
+};
+
+class SigmoidGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(sigmoid(a))/da = sigmoid(a) * (1 - sigmoid(a)) * grad
+        Tensor one = Tensor::ones(saved_tensors[0].shape());
+        Tensor s_1_minus_s = tf::mul(saved_tensors[0], tf::sub(one, saved_tensors[0]));
+        return {tf::mul(s_1_minus_s, grad)};
+    }
+};
+
+class ReluGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(relu(a))/da = (a > 0) * grad
+        Tensor mask(saved_tensors[0].shape());
+        const float* ip = saved_tensors[0].data_ptr();
+        float* mp = mask.data_ptr();
+        for (size_t i = 0; i < mask.numel(); ++i) {
+            mp[i] = ip[i] > 0.0f ? 1.0f : 0.0f;
+        }
+        return {tf::mul(mask, grad)};
+    }
+};
+
+class SquareGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(a^2)/da = 2a * grad
+        Tensor two_a = tf::mul(saved_tensors[0], 2.0f);
+        return {tf::mul(two_a, grad)};
+    }
+};
+
+class SqrtGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(sqrt(a))/da = 0.5 / sqrt(a) * grad
+        Tensor half_inv = tf::div(Tensor::full(saved_tensors[0].shape(), 0.5f),
+                                  saved_tensors[0]);
+        return {tf::mul(half_inv, grad)};
+    }
+};
+
+class AbsGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        return {tf::mul(tf::sign(saved_tensors[0]), grad)};
+    }
+};
+
+class PowGradFn : public GradFn {
+public:
+    float exponent;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // d(a^n)/da = n * a^(n-1) * grad
+        Tensor ga = tf::mul(
+            tf::mul(tf::pow(saved_tensors[0], exponent - 1.0f), grad),
+            exponent);
+        return {ga};
+    }
+};
+
+class SumGradFn : public GradFn {
+public:
+    Shape input_shape;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        // Sum reduces to scalar -> gradient is broadcast back
+        Tensor expanded = Tensor::full(input_shape, grad.item());
+        return {expanded};
+    }
+};
+
+class MeanGradFn : public GradFn {
+public:
+    Shape input_shape;
+    size_t numel;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        float scale = grad.item() / static_cast<float>(numel);
+        return {Tensor::full(input_shape, scale)};
+    }
+};
+
+class MulScalarGradFn : public GradFn {
+public:
+    float scalar;
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        return {tf::mul(grad, scalar)};
+    }
+};
+
+class AddScalarGradFn : public GradFn {
+public:
+    std::vector<Tensor> apply(const Tensor& grad) override {
+        return {grad.clone()};
+    }
+};
+
+// ======== Differentiable operation wrappers ========
+
+Tensor add(Tensor& a, Tensor& b) {
+    Tensor out = broadcast_add(a, b);
+    if (a.requires_grad() || b.requires_grad()) {
+        auto fn = std::make_shared<AddGradFn>();
+        fn->shape_a = a.shape();
+        fn->shape_b = b.shape();
+        fn->saved_tensors_ptrs = {&a, &b};
+        fn->next_functions = {a.grad_fn(), b.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor sub(Tensor& a, Tensor& b) {
+    Tensor out = broadcast_sub(a, b);
+    if (a.requires_grad() || b.requires_grad()) {
+        auto fn = std::make_shared<SubGradFn>();
+        fn->shape_a = a.shape();
+        fn->shape_b = b.shape();
+        fn->saved_tensors_ptrs = {&a, &b};
+        fn->next_functions = {a.grad_fn(), b.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor mul(Tensor& a, Tensor& b) {
+    Tensor out = broadcast_mul(a, b);
+    if (a.requires_grad() || b.requires_grad()) {
+        auto fn = std::make_shared<MulGradFn>();
+        fn->shape_a = a.shape();
+        fn->shape_b = b.shape();
+        fn->saved_tensors = {a.clone(), b.clone()};
+        fn->saved_tensors_ptrs = {&a, &b};
+        fn->next_functions = {a.grad_fn(), b.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor div(Tensor& a, Tensor& b) {
+    Tensor out = broadcast_div(a, b);
+    if (a.requires_grad() || b.requires_grad()) {
+        auto fn = std::make_shared<DivGradFn>();
+        fn->shape_a = a.shape();
+        fn->shape_b = b.shape();
+        fn->saved_tensors = {a.clone(), b.clone()};
+        fn->saved_tensors_ptrs = {&a, &b};
+        fn->next_functions = {a.grad_fn(), b.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor matmul(Tensor& a, Tensor& b) {
+    Tensor out = tf::matmul(a, b);
+    if (a.requires_grad() || b.requires_grad()) {
+        auto fn = std::make_shared<MatmulGradFn>();
+        fn->saved_tensors = {a.clone(), b.clone()};
+        fn->saved_tensors_ptrs = {&a, &b};
+        fn->next_functions = {a.grad_fn(), b.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor neg(Tensor& a) {
+    Tensor out = tf::neg(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<NegGradFn>();
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor exp(Tensor& a) {
+    Tensor out = tf::exp(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<ExpGradFn>();
+        fn->saved_tensors = {out.clone()}; // save exp(a) for backward
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor log(Tensor& a) {
+    Tensor out = tf::log(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<LogGradFn>();
+        fn->saved_tensors = {a.clone()};
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor tanh(Tensor& a) {
+    Tensor out = tf::tanh(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<TanhGradFn>();
+        fn->saved_tensors = {out.clone()}; // save tanh(a)
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor sigmoid(Tensor& a) {
+    Tensor out = tf::sigmoid(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<SigmoidGradFn>();
+        fn->saved_tensors = {out.clone()}; // save sigmoid(a)
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor relu(Tensor& a) {
+    Tensor out = tf::relu(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<ReluGradFn>();
+        fn->saved_tensors = {a.clone()}; // save input for mask
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor square(Tensor& a) {
+    Tensor out = tf::square(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<SquareGradFn>();
+        fn->saved_tensors = {a.clone()};
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor sqrt(Tensor& a) {
+    Tensor out = tf::sqrt(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<SqrtGradFn>();
+        fn->saved_tensors = {out.clone()}; // save sqrt(a)
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor abs(Tensor& a) {
+    Tensor out = tf::abs(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<AbsGradFn>();
+        fn->saved_tensors = {a.clone()};
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor pow(Tensor& a, float exponent) {
+    Tensor out = tf::pow(a, exponent);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<PowGradFn>();
+        fn->exponent = exponent;
+        fn->saved_tensors = {a.clone()};
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor sum(Tensor& a) {
+    Tensor out = tf::sum(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<SumGradFn>();
+        fn->input_shape = a.shape();
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor mean(Tensor& a) {
+    Tensor out = tf::mean(a);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<MeanGradFn>();
+        fn->input_shape = a.shape();
+        fn->numel = a.numel();
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor mul_scalar(Tensor& a, float s) {
+    Tensor out = tf::mul(a, s);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<MulScalarGradFn>();
+        fn->scalar = s;
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+Tensor add_scalar(Tensor& a, float s) {
+    Tensor out = tf::add(a, s);
+    if (a.requires_grad()) {
+        auto fn = std::make_shared<AddScalarGradFn>();
+        fn->saved_tensors_ptrs = {&a};
+        fn->next_functions = {a.grad_fn()};
+        out.set_requires_grad(true);
+        out.set_grad_fn(fn);
+    }
+    return out;
+}
+
+} // namespace autograd
+} // namespace tf

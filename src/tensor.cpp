@@ -295,13 +295,14 @@ void Tensor::backward(const Tensor& grad_output) {
 
         for (size_t i = 0; i < fn->next_functions.size() && i < grads.size(); ++i) {
             if (fn->next_functions[i]) {
-                auto& next_grad = grad_map[fn->next_functions[i].get()];
-                if (next_grad.numel() == 0) {
-                    next_grad = grads[i];
+                GradFn* key = fn->next_functions[i].get();
+                auto git = grad_map.find(key);
+                if (git == grad_map.end()) {
+                    grad_map[key] = grads[i];
                 } else {
-                    float* np = next_grad.data_ptr();
+                    float* np = git->second.data_ptr();
                     const float* gip = grads[i].data_ptr();
-                    for (size_t j = 0; j < next_grad.numel(); ++j) {
+                    for (size_t j = 0; j < git->second.numel(); ++j) {
                         np[j] += gip[j];
                     }
                 }

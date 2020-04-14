@@ -1,0 +1,36 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+
+namespace tf {
+namespace autograd {
+
+// Differentiable operations that build computation graph
+Tensor add(Tensor& a, Tensor& b);
+Tensor sub(Tensor& a, Tensor& b);
+Tensor mul(Tensor& a, Tensor& b);
+Tensor div(Tensor& a, Tensor& b);
+Tensor matmul(Tensor& a, Tensor& b);
+Tensor neg(Tensor& a);
+
+// Unary differentiable ops
+Tensor exp(Tensor& a);
+Tensor log(Tensor& a);
+Tensor tanh(Tensor& a);
+Tensor sigmoid(Tensor& a);
+Tensor relu(Tensor& a);
+Tensor square(Tensor& a);
+Tensor sqrt(Tensor& a);
+Tensor abs(Tensor& a);
+Tensor pow(Tensor& a, float exponent);
+
+// Reduction differentiable ops
+Tensor sum(Tensor& a);
+Tensor mean(Tensor& a);
+
+// Convenience: scalar multiply
+Tensor mul_scalar(Tensor& a, float s);
+Tensor add_scalar(Tensor& a, float s);
+
+} // namespace autograd
+} // namespace tf
