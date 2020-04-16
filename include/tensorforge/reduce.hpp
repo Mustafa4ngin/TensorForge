@@ -34,4 +34,7 @@ bool all(const Tensor& a);
 bool any(const Tensor& a);
 size_t count_nonzero(const Tensor& a);
 
+// Cumulative sum
+Tensor cumsum(const Tensor& a);
+
 } // namespace tf

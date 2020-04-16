@@ -337,4 +337,16 @@ size_t count_nonzero(const Tensor& a) {
     return count;
 }
 
+Tensor cumsum(const Tensor& a) {
+    Tensor result(a.shape());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    float running = 0;
+    for (size_t i = 0; i < a.numel(); ++i) {
+        running += ap[i];
+        rp[i] = running;
+    }
+    return result;
+}
+
 } // namespace tf
