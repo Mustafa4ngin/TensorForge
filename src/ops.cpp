@@ -238,4 +238,14 @@ Tensor operator*(const Tensor& a, const Tensor& b) { return mul(a, b); }
 Tensor operator/(const Tensor& a, const Tensor& b) { return div(a, b); }
 Tensor operator-(const Tensor& a) { return neg(a); }
 
+Tensor maximum(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "maximum");
+    return binary_op(a, b, [](float x, float y) { return x > y ? x : y; });
+}
+
+Tensor minimum(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "minimum");
+    return binary_op(a, b, [](float x, float y) { return x < y ? x : y; });
+}
+
 } // namespace tf
