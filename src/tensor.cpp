@@ -325,6 +325,9 @@ void Tensor::backward(const Tensor& grad_output) {
     }
 }
 
+bool Tensor::is_scalar() const { return shape_.is_scalar(); }
+bool Tensor::is_empty() const { return numel() == 0; }
+
 void Tensor::fill_(float val) {
     float* p = data_ptr();
     for (size_t i = 0; i < numel(); ++i) p[i] = val;

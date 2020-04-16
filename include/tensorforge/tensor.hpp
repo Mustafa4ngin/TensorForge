@@ -78,6 +78,10 @@ public:
     // Comparison
     bool allclose(const Tensor& other, float rtol = 1e-5f, float atol = 1e-8f) const;
 
+    // Element count checks
+    bool is_scalar() const;
+    bool is_empty() const;
+
     // Display
     std::string to_string() const;
     friend std::ostream& operator<<(std::ostream& os, const Tensor& t);
