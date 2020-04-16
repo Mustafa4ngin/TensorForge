@@ -52,4 +52,7 @@ float frobenius_norm(const Tensor& a);
 // Batch matrix multiply (3D tensors: [B, M, K] x [B, K, N] -> [B, M, N])
 Tensor bmm(const Tensor& a, const Tensor& b);
 
+// Cross product for 3D vectors
+Tensor cross(const Tensor& a, const Tensor& b);
+
 } // namespace tf

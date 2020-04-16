@@ -369,4 +369,18 @@ Tensor bmm(const Tensor& a, const Tensor& b) {
     return result;
 }
 
+Tensor cross(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 1 || b.ndim() != 1 || a.dim(0) != 3 || b.dim(0) != 3) {
+        throw std::invalid_argument("cross product requires 3D vectors");
+    }
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    Tensor result({3});
+    float* rp = result.data_ptr();
+    rp[0] = ap[1] * bp[2] - ap[2] * bp[1];
+    rp[1] = ap[2] * bp[0] - ap[0] * bp[2];
+    rp[2] = ap[0] * bp[1] - ap[1] * bp[0];
+    return result;
+}
+
 } // namespace tf
