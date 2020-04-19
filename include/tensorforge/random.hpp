@@ -36,4 +36,10 @@ Tensor xavier_normal(size_t fan_in, size_t fan_out, const Shape& shape);
 
 void manual_seed(uint64_t s);
 
+// Shuffle tensor along first axis
+Tensor shuffle(const Tensor& a);
+
+// Bernoulli sampling
+Tensor bernoulli(const Tensor& probs);
+
 } // namespace tf

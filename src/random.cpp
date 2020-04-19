@@ -116,4 +116,33 @@ void manual_seed(uint64_t s) {
     RandomEngine::instance().seed(s);
 }
 
+Tensor shuffle(const Tensor& a) {
+    if (a.ndim() < 1) return a.clone();
+    Tensor result = a.clone();
+    size_t n = result.dim(0);
+    size_t row_size = result.numel() / n;
+    float* rp = result.data_ptr();
+    auto& eng = RandomEngine::instance();
+    for (size_t i = n - 1; i > 0; --i) {
+        std::uniform_int_distribution<size_t> dist(0, i);
+        size_t j = dist(eng.generator());
+        for (size_t k = 0; k < row_size; ++k) {
+            std::swap(rp[i * row_size + k], rp[j * row_size + k]);
+        }
+    }
+    return result;
+}
+
+Tensor bernoulli(const Tensor& probs) {
+    Tensor result(probs.shape());
+    const float* pp = probs.data_ptr();
+    float* rp = result.data_ptr();
+    auto& eng = RandomEngine::instance();
+    std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+    for (size_t i = 0; i < probs.numel(); ++i) {
+        rp[i] = dist(eng.generator()) < pp[i] ? 1.0f : 0.0f;
+    }
+    return result;
+}
+
 } // namespace tf
