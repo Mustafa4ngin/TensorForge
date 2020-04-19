@@ -338,6 +338,16 @@ void Tensor::zero_() {
     for (size_t i = 0; i < numel(); ++i) p[i] = 0.0f;
 }
 
+void Tensor::add_(float val) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] += val;
+}
+
+void Tensor::mul_(float val) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] *= val;
+}
+
 bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {
     if (shape_ != other.shape_) return false;
     const float* a = data_ptr();

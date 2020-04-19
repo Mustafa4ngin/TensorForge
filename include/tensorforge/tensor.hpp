@@ -71,9 +71,11 @@ public:
     void backward();
     void backward(const Tensor& grad_output);
 
-    // In-place fill
+    // In-place operations
     void fill_(float val);
     void zero_();
+    void add_(float val);
+    void mul_(float val);
 
     // Comparison
     bool allclose(const Tensor& other, float rtol = 1e-5f, float atol = 1e-8f) const;
