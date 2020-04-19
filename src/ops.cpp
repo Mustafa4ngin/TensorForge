@@ -248,4 +248,16 @@ Tensor minimum(const Tensor& a, const Tensor& b) {
     return binary_op(a, b, [](float x, float y) { return x < y ? x : y; });
 }
 
+Tensor floor(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::floor(x); });
+}
+
+Tensor ceil(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::ceil(x); });
+}
+
+Tensor round(const Tensor& a) {
+    return unary_op(a, [](float x) { return std::round(x); });
+}
+
 } // namespace tf
