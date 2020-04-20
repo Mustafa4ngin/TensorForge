@@ -282,5 +282,9 @@ void Sequential::eval() {
     for (auto& mod : modules_) mod->eval();
 }
 
+Tensor Flatten::forward(Tensor& input) {
+    return input.flatten();
+}
+
 } // namespace nn
 } // namespace tf
