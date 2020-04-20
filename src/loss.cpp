@@ -125,5 +125,9 @@ float cosine_similarity(const Tensor& a, const Tensor& b) {
     return dot / (std::sqrt(norm_a) * std::sqrt(norm_b) + 1e-8f);
 }
 
+Tensor smooth_l1_loss(const Tensor& pred, const Tensor& target) {
+    return huber_loss(pred, target, 1.0f);
+}
+
 } // namespace loss
 } // namespace tf

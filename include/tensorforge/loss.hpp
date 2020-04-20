@@ -26,5 +26,8 @@ Tensor hinge_loss(const Tensor& pred, const Tensor& target);
 // Cosine similarity loss
 float cosine_similarity(const Tensor& a, const Tensor& b);
 
+// Smooth L1 loss (equivalent to Huber with delta=1)
+Tensor smooth_l1_loss(const Tensor& pred, const Tensor& target);
+
 } // namespace loss
 } // namespace tf
