@@ -64,4 +64,10 @@ Tensor floor(const Tensor& a);
 Tensor ceil(const Tensor& a);
 Tensor round(const Tensor& a);
 
+// Fused multiply-add: a*b + c
+Tensor fma(const Tensor& a, const Tensor& b, const Tensor& c);
+
+// Where: condition ? a : b
+Tensor where(const Tensor& condition, const Tensor& a, const Tensor& b);
+
 } // namespace tf

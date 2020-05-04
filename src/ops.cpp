@@ -260,4 +260,32 @@ Tensor round(const Tensor& a) {
     return unary_op(a, [](float x) { return std::round(x); });
 }
 
+Tensor fma(const Tensor& a, const Tensor& b, const Tensor& c) {
+    check_same_shape(a, b, "fma");
+    check_same_shape(a, c, "fma");
+    Tensor result(a.shape());
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    const float* cp = c.data_ptr();
+    float* rp = result.data_ptr();
+    for (size_t i = 0; i < a.numel(); ++i) {
+        rp[i] = ap[i] * bp[i] + cp[i];
+    }
+    return result;
+}
+
+Tensor where(const Tensor& condition, const Tensor& a, const Tensor& b) {
+    check_same_shape(condition, a, "where");
+    check_same_shape(condition, b, "where");
+    Tensor result(a.shape());
+    const float* cp = condition.data_ptr();
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+    for (size_t i = 0; i < a.numel(); ++i) {
+        rp[i] = cp[i] != 0.0f ? ap[i] : bp[i];
+    }
+    return result;
+}
+
 } // namespace tf
