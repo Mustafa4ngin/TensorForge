@@ -349,4 +349,41 @@ Tensor cumsum(const Tensor& a) {
     return result;
 }
 
+Tensor cumprod(const Tensor& a) {
+    Tensor result(a.shape());
+    const float* ap = a.data_ptr();
+    float* rp = result.data_ptr();
+    float running = 1.0f;
+    for (size_t i = 0; i < a.numel(); ++i) {
+        running *= ap[i];
+        rp[i] = running;
+    }
+    return result;
+}
+
+TopKResult topk(const Tensor& a, size_t k) {
+    if (a.ndim() != 1) {
+        throw std::invalid_argument("topk requires 1D tensor");
+    }
+    if (k > a.numel()) k = a.numel();
+
+    std::vector<std::pair<float, size_t>> indexed(a.numel());
+    const float* ap = a.data_ptr();
+    for (size_t i = 0; i < a.numel(); ++i) {
+        indexed[i] = {ap[i], i};
+    }
+    std::partial_sort(indexed.begin(), indexed.begin() + k, indexed.end(),
+        [](const auto& x, const auto& y) { return x.first > y.first; });
+
+    Tensor values({k});
+    Tensor indices({k});
+    float* vp = values.data_ptr();
+    float* ip = indices.data_ptr();
+    for (size_t i = 0; i < k; ++i) {
+        vp[i] = indexed[i].first;
+        ip[i] = static_cast<float>(indexed[i].second);
+    }
+    return {values, indices};
+}
+
 } // namespace tf

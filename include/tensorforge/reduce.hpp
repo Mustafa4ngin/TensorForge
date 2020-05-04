@@ -37,4 +37,14 @@ size_t count_nonzero(const Tensor& a);
 // Cumulative sum
 Tensor cumsum(const Tensor& a);
 
+// Cumulative product
+Tensor cumprod(const Tensor& a);
+
+// Top-k values and indices
+struct TopKResult {
+    Tensor values;
+    Tensor indices;
+};
+TopKResult topk(const Tensor& a, size_t k);
+
 } // namespace tf
