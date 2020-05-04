@@ -93,6 +93,18 @@ Tensor Tensor::scalar(float val, DType dtype) {
     return t;
 }
 
+Tensor Tensor::like(const Tensor& other) {
+    return Tensor(other.shape_, other.dtype_);
+}
+
+Tensor Tensor::zeros_like(const Tensor& other) {
+    return Tensor::zeros(other.shape_, other.dtype_);
+}
+
+Tensor Tensor::ones_like(const Tensor& other) {
+    return Tensor::ones(other.shape_, other.dtype_);
+}
+
 const Shape& Tensor::shape() const { return shape_; }
 DType Tensor::dtype() const { return dtype_; }
 size_t Tensor::ndim() const { return shape_.ndim(); }

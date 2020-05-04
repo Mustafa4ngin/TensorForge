@@ -27,6 +27,9 @@ public:
     static Tensor eye(size_t n, DType dtype = DType::Float32);
     static Tensor from_vector(const std::vector<float>& data, const Shape& shape);
     static Tensor scalar(float val, DType dtype = DType::Float32);
+    static Tensor like(const Tensor& other);
+    static Tensor zeros_like(const Tensor& other);
+    static Tensor ones_like(const Tensor& other);
 
     // Properties
     const Shape& shape() const;
