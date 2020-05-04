@@ -194,6 +194,10 @@ Shape Shape::broadcast_shapes(const Shape& a, const Shape& b) {
     return Shape(std::move(result));
 }
 
+Shape Shape::flatten() const {
+    return Shape({numel()});
+}
+
 std::ostream& operator<<(std::ostream& os, const Shape& s) {
     return os << s.to_string();
 }

@@ -44,6 +44,7 @@ public:
 
     static Shape broadcast_shapes(const Shape& a, const Shape& b);
     static bool are_broadcastable(const Shape& a, const Shape& b);
+    Shape flatten() const;
 
 private:
     std::vector<size_t> dims_;
