@@ -383,4 +383,28 @@ Tensor cross(const Tensor& a, const Tensor& b) {
     return result;
 }
 
+Tensor diag(const Tensor& a) {
+    if (a.ndim() == 1) {
+        size_t n = a.dim(0);
+        Tensor result = Tensor::zeros({n, n});
+        const float* ap = a.data_ptr();
+        float* rp = result.data_ptr();
+        for (size_t i = 0; i < n; ++i) {
+            rp[i * n + i] = ap[i];
+        }
+        return result;
+    } else if (a.ndim() == 2) {
+        size_t n = std::min(a.dim(0), a.dim(1));
+        Tensor result({n});
+        const float* ap = a.data_ptr();
+        float* rp = result.data_ptr();
+        size_t cols = a.dim(1);
+        for (size_t i = 0; i < n; ++i) {
+            rp[i] = ap[i * cols + i];
+        }
+        return result;
+    }
+    throw std::invalid_argument("diag requires 1D or 2D tensor");
+}
+
 } // namespace tf

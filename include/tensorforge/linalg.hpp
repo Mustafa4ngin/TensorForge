@@ -55,4 +55,7 @@ Tensor bmm(const Tensor& a, const Tensor& b);
 // Cross product for 3D vectors
 Tensor cross(const Tensor& a, const Tensor& b);
 
+// Diagonal extraction
+Tensor diag(const Tensor& a);
+
 } // namespace tf
