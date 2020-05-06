@@ -79,6 +79,7 @@ public:
     void zero_();
     void add_(float val);
     void mul_(float val);
+    void clamp_(float min_val, float max_val);
 
     // Comparison
     bool allclose(const Tensor& other, float rtol = 1e-5f, float atol = 1e-8f) const;

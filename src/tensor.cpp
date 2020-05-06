@@ -360,6 +360,14 @@ void Tensor::mul_(float val) {
     for (size_t i = 0; i < numel(); ++i) p[i] *= val;
 }
 
+void Tensor::clamp_(float min_val, float max_val) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) {
+        if (p[i] < min_val) p[i] = min_val;
+        else if (p[i] > max_val) p[i] = max_val;
+    }
+}
+
 bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {
     if (shape_ != other.shape_) return false;
     const float* a = data_ptr();
