@@ -60,6 +60,7 @@ public:
     StepLR(Optimizer& optimizer, int step_size, float gamma = 0.1f);
     void step();
     int last_epoch() const { return epoch_; }
+    float current_lr() const;
 private:
     Optimizer& optimizer_;
     int step_size_;

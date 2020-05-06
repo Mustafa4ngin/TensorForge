@@ -128,5 +128,14 @@ void StepLR::step() {
     }
 }
 
+float StepLR::current_lr() const {
+    if (auto* sgd = dynamic_cast<SGD*>(&optimizer_)) {
+        return sgd->lr();
+    } else if (auto* adam = dynamic_cast<Adam*>(&optimizer_)) {
+        return adam->lr();
+    }
+    return 0.0f;
+}
+
 } // namespace optim
 } // namespace tf
