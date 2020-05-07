@@ -282,6 +282,18 @@ void Sequential::eval() {
     for (auto& mod : modules_) mod->eval();
 }
 
+ELU::ELU(float alpha) : alpha_(alpha) {}
+
+Tensor ELU::forward(Tensor& input) {
+    Tensor result(input.shape());
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+    for (size_t i = 0; i < input.numel(); ++i) {
+        rp[i] = ip[i] > 0.0f ? ip[i] : alpha_ * (std::exp(ip[i]) - 1.0f);
+    }
+    return result;
+}
+
 Tensor Flatten::forward(Tensor& input) {
     return input.flatten();
 }

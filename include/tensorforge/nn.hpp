@@ -136,6 +136,16 @@ Tensor softmax(const Tensor& input, int axis = -1);
 Tensor log_softmax(const Tensor& input, int axis = -1);
 
 // Flatten layer
+class ELU : public Module {
+public:
+    explicit ELU(float alpha = 1.0f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "ELU"; }
+private:
+    float alpha_;
+};
+
 class Flatten : public Module {
 public:
     Tensor forward(Tensor& input) override;
