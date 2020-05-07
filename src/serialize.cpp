@@ -206,4 +206,28 @@ void to_csv(const Tensor& tensor, const std::string& path) {
     }
 }
 
+std::string tensor_info(const Tensor& tensor) {
+    std::ostringstream oss;
+    oss << "Tensor Info:\n"
+        << "  Shape: " << tensor.shape().to_string() << "\n"
+        << "  DType: " << dtype_name(tensor.dtype()) << "\n"
+        << "  Numel: " << tensor.numel() << "\n"
+        << "  Size (bytes): " << tensor.numel() * sizeof(float) << "\n"
+        << "  Contiguous: " << (tensor.is_contiguous() ? "yes" : "no") << "\n"
+        << "  Requires grad: " << (tensor.requires_grad() ? "yes" : "no") << "\n";
+    if (tensor.numel() > 0) {
+        const float* p = tensor.data_ptr();
+        float min_v = p[0], max_v = p[0], sum_v = 0;
+        for (size_t i = 0; i < tensor.numel(); ++i) {
+            if (p[i] < min_v) min_v = p[i];
+            if (p[i] > max_v) max_v = p[i];
+            sum_v += p[i];
+        }
+        oss << "  Min: " << min_v << "\n"
+            << "  Max: " << max_v << "\n"
+            << "  Mean: " << sum_v / tensor.numel() << "\n";
+    }
+    return oss.str();
+}
+
 } // namespace tf

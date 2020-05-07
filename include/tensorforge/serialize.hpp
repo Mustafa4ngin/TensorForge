@@ -27,4 +27,7 @@ std::map<std::string, Tensor> load_tensors(const std::string& path);
 // CSV export for debugging
 void to_csv(const Tensor& tensor, const std::string& path);
 
+// Human-readable text dump
+std::string tensor_info(const Tensor& tensor);
+
 } // namespace tf
