@@ -288,4 +288,19 @@ Tensor where(const Tensor& condition, const Tensor& a, const Tensor& b) {
     return result;
 }
 
+Tensor softplus(const Tensor& a, float beta) {
+    return unary_op(a, [beta](float x) {
+        float bx = beta * x;
+        if (bx > 20.0f) return x;
+        return std::log(1.0f + std::exp(bx)) / beta;
+    });
+}
+
+Tensor gelu(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return 0.5f * x * (1.0f + std::tanh(
+            std::sqrt(2.0f / 3.14159265f) * (x + 0.044715f * x * x * x)));
+    });
+}
+
 } // namespace tf

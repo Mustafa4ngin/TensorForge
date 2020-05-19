@@ -70,4 +70,10 @@ Tensor fma(const Tensor& a, const Tensor& b, const Tensor& c);
 // Where: condition ? a : b
 Tensor where(const Tensor& condition, const Tensor& a, const Tensor& b);
 
+// Softplus: log(1 + exp(x))
+Tensor softplus(const Tensor& a, float beta = 1.0f);
+
+// GELU approximation
+Tensor gelu(const Tensor& a);
+
 } // namespace tf
