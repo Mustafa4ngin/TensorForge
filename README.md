@@ -63,6 +63,23 @@ tests/                 — Unit and integration tests
 environment/           — Dockerfile for containerized builds
 ```
 
+## Modules
+
+| Module | Description |
+|---|---|
+| `tensor` | N-dimensional array with strided layout, factory methods, autograd |
+| `ops` | 40+ element-wise operations including activations and comparisons |
+| `reduce` | Sum, mean, max, argmax, norm, topk with axis support |
+| `linalg` | Matmul, LU decomposition, Cholesky, inverse, determinant, solve |
+| `broadcast` | NumPy-compatible broadcasting for binary operations |
+| `autograd` | Reverse-mode automatic differentiation with 20+ differentiable ops |
+| `nn` | Neural network layers: Linear, ReLU, Sigmoid, Softmax, Dropout, BatchNorm, Sequential |
+| `optimizer` | SGD (momentum), Adam (bias correction), StepLR scheduler |
+| `loss` | MSE, MAE, Huber, BCE, Cross-Entropy, Hinge, Cosine Similarity |
+| `random` | randn, rand, Kaiming/Xavier init, shuffle, bernoulli |
+| `serialize` | Binary save/load, tensor dictionaries, CSV export |
+| `memory_pool` | Size-class allocator and arena for efficient tensor allocation |
+
 ## License
 
 MIT
