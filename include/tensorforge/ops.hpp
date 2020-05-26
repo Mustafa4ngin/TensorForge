@@ -76,4 +76,10 @@ Tensor softplus(const Tensor& a, float beta = 1.0f);
 // GELU approximation
 Tensor gelu(const Tensor& a);
 
+// SiLU / Swish: x * sigmoid(x)
+Tensor silu(const Tensor& a);
+
+// Mish: x * tanh(softplus(x))
+Tensor mish(const Tensor& a);
+
 } // namespace tf

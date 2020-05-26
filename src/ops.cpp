@@ -303,4 +303,17 @@ Tensor gelu(const Tensor& a) {
     });
 }
 
+Tensor silu(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return x / (1.0f + std::exp(-x));
+    });
+}
+
+Tensor mish(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        float sp = x > 20.0f ? x : std::log(1.0f + std::exp(x));
+        return x * std::tanh(sp);
+    });
+}
+
 } // namespace tf
