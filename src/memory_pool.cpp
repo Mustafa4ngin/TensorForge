@@ -145,6 +145,12 @@ size_t MemoryPool::num_cache_hits() const {
     return num_cache_hits_;
 }
 
+float MemoryPool::cache_hit_rate() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (num_allocations_ == 0) return 0.0f;
+    return static_cast<float>(num_cache_hits_) / static_cast<float>(num_allocations_);
+}
+
 // ============================================================
 // Arena implementation
 // ============================================================

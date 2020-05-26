@@ -25,6 +25,7 @@ public:
     size_t cached_bytes() const;
     size_t num_allocations() const;
     size_t num_cache_hits() const;
+    float cache_hit_rate() const;
 
     // Size class utilities
     static size_t size_class(size_t size);
