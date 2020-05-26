@@ -272,6 +272,16 @@ std::vector<Tensor*> Sequential::parameters() {
     return params;
 }
 
+size_t Sequential::total_parameters() const {
+    size_t total = 0;
+    for (auto& mod : modules_) {
+        for (auto* p : mod->parameters()) {
+            total += p->numel();
+        }
+    }
+    return total;
+}
+
 void Sequential::train() {
     Module::train();
     for (auto& mod : modules_) mod->train();

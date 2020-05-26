@@ -124,6 +124,7 @@ public:
     void eval() override;
 
     size_t size() const { return modules_.size(); }
+    size_t total_parameters() const;
 
 private:
     std::vector<std::shared_ptr<Module>> modules_;
