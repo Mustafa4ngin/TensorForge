@@ -1,0 +1,124 @@
+# TensorForge Developer Notes
+
+## Overview
+
+TensorForge is a lightweight tensor computation library for C++17 with built-in
+reverse-mode automatic differentiation. It provides N-dimensional tensors,
+element-wise and linear algebra operations, neural network layers, optimizers,
+and serialization — all with zero external dependencies.
+
+**Language:** C++17
+**Build:** CMake + Make
+**Test framework:** Custom assertion header (tests/test_framework.hpp)
+
+## Build & Test
+
+```bash
+mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j$(nproc)
+ctest --output-on-failure
+```
+
+## Module Architecture
+
+### Core Layer
+
+| File | LOC | Description |
+|---|---|---|
+| `include/tensorforge/dtype.hpp` | 50 | Data type enum (Float32/64, Int32/64), size/name utilities |
+| `include/tensorforge/shape.hpp` + `src/shape.cpp` | 262 | N-dim shape with strides, broadcast, squeeze, reshape, permute |
+| `include/tensorforge/storage.hpp` + `src/storage.cpp` | 96 | 64-byte aligned memory with shared_ptr ownership, clone, fill |
+| `include/tensorforge/tensor.hpp` + `src/tensor.cpp` | 533 | Core tensor: factories, indexing, reshape, autograd, backward |
+
+### Operations Layer
+
+| File | LOC | Description |
+|---|---|---|
+| `include/tensorforge/ops.hpp` + `src/ops.cpp` | 404 | 40+ element-wise ops: math, activations, comparisons, fma, where |
+| `include/tensorforge/reduce.hpp` + `src/reduce.cpp` | 439 | Sum, mean, max, argmax, norm, cumsum, cumprod, topk |
+| `include/tensorforge/linalg.hpp` + `src/linalg.cpp` | 471 | matmul, LU decomposition, inverse, det, solve, cholesky, bmm |
+| `include/tensorforge/broadcast.hpp` + `src/broadcast.cpp` | 164 | NumPy-compatible broadcasting, unbroadcast for autograd |
+
+### Autograd Layer
+
+| File | LOC | Description |
+|---|---|---|
+| `include/tensorforge/autograd.hpp` + `src/autograd.cpp` | 507 | 20 differentiable ops, GradFn classes, computation graph |
+
+### Neural Network Layer
+
+| File | LOC | Description |
+|---|---|---|
+| `include/tensorforge/nn.hpp` + `src/nn.cpp` | 470 | Linear, ReLU, Sigmoid, Tanh, LeakyReLU, ELU, Softmax, Dropout, BatchNorm1d, Sequential |
+| `include/tensorforge/optimizer.hpp` + `src/optimizer.cpp` | 214 | SGD (momentum), Adam (bias correction), StepLR |
+| `include/tensorforge/loss.hpp` + `src/loss.cpp` | 166 | MSE, MAE, Huber, BCE, Cross-Entropy, Hinge, Cosine, Smooth-L1 |
+
+### Infrastructure Layer
+
+| File | LOC | Description |
+|---|---|---|
+| `include/tensorforge/memory_pool.hpp` + `src/memory_pool.cpp` | 355 | Size-class pool (64B-1MB, power-of-2), arena allocator |
+| `include/tensorforge/random.hpp` + `src/random.cpp` | 193 | randn, rand, randint, Kaiming/Xavier init, shuffle, bernoulli |
+| `include/tensorforge/serialize.hpp` + `src/serialize.cpp` | 266 | Binary save/load (TFRG format), dict, CSV, tensor_info |
+
+## Module Dependencies
+
+```
+tensor -> shape, storage, dtype
+ops -> tensor
+reduce -> tensor
+linalg -> tensor
+broadcast -> tensor, shape
+autograd -> tensor, ops, linalg, reduce, broadcast
+nn -> tensor, autograd, ops, linalg, reduce, random
+optimizer -> tensor
+loss -> tensor, ops, reduce, nn (for softmax)
+random -> tensor
+serialize -> tensor, dtype
+memory_pool -> (standalone)
+```
+
+**Cross-cutting changes:**
+- Modifying Shape (strides, indexing) affects Tensor, Broadcast, Reduce
+- Modifying Tensor (storage, backward) affects Autograd, NN, Serialize
+- Modifying Autograd (GradFn interface) affects NN (layer forward)
+- Modifying Broadcast (index mapping) affects Autograd (unbroadcast)
+
+## Key Algorithms
+
+1. **LU Decomposition** (`src/linalg.cpp:120-175`): Partial pivoting with row swaps,
+   O(n^3). Used by det(), inverse(), solve().
+
+2. **Reverse-Mode Autodiff** (`src/autograd.cpp`, `src/tensor.cpp:253-330`):
+   Topological sort of GradFn DAG, reverse traversal with gradient accumulation.
+   Each differentiable op creates a GradFn that knows how to compute d(output)/d(input).
+
+3. **Broadcasting** (`src/broadcast.cpp:14-40`): Flat-index decomposition maps
+   output coordinates to source coordinates. Size-1 dimensions wrap to index 0.
+
+4. **Kahan Summation** (`src/reduce.cpp:65-73`): Compensated summation for
+   numerical stability over large tensors.
+
+5. **Cholesky Decomposition** (`src/linalg.cpp:250-280`): LL^T factorization
+   for symmetric positive-definite matrices.
+
+6. **Memory Pool** (`src/memory_pool.cpp`): Size-class allocator with power-of-2
+   bucketing and free lists. Arena allocator with bump-pointer and bulk reset.
+
+## Dockerfile
+
+Located at `environment/Dockerfile`. Uses `gcc:13.3` base image with cmake and make.
+Builds project and runs all tests during image build.
+
+## Test Structure
+
+13 test suites, 287 tests total:
+- `test_shape` (23), `test_storage` (10), `test_tensor` (28)
+- `test_ops` (31), `test_reduce` (29), `test_linalg` (25)
+- `test_broadcast` (18), `test_autograd` (20)
+- `test_nn` (25), `test_optimizer` (24)
+- `test_serialize` (17), `test_memory_pool` (23)
+- `test_integration` (14) — end-to-end training loops, benchmarks
+
+All tests use behavior-based assertions (no source code scanning).
