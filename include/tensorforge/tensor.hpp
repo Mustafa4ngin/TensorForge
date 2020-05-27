@@ -80,6 +80,7 @@ public:
     void add_(float val);
     void mul_(float val);
     void clamp_(float min_val, float max_val);
+    void copy_from(const Tensor& other);
 
     // Comparison
     bool allclose(const Tensor& other, float rtol = 1e-5f, float atol = 1e-8f) const;

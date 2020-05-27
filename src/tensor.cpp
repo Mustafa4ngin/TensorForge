@@ -368,6 +368,17 @@ void Tensor::clamp_(float min_val, float max_val) {
     }
 }
 
+void Tensor::copy_from(const Tensor& other) {
+    if (shape_ != other.shape_) {
+        throw std::invalid_argument("copy_from: shape mismatch");
+    }
+    const float* src = other.data_ptr();
+    float* dst = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) {
+        dst[i] = src[i];
+    }
+}
+
 bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {
     if (shape_ != other.shape_) return false;
     const float* a = data_ptr();
