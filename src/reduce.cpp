@@ -32,33 +32,20 @@ Shape reduced_shape(const Shape& input, int axis, bool keepdim) {
     return Shape(std::move(dims));
 }
 
-// Decompose a flat index into multi-dimensional indices
-void flat_to_indices(size_t flat, const std::vector<size_t>& dims,
-                     std::vector<size_t>& indices) {
-    indices.resize(dims.size());
-    for (int i = static_cast<int>(dims.size()) - 1; i >= 0; --i) {
-        indices[i] = flat % dims[i];
-        flat /= dims[i];
-    }
-}
+// Decompose tensor dims into outer/reduce/inner for fast axis iteration
+struct AxisDecomp {
+    size_t outer;   // product of dims before axis
+    size_t reduce;  // size of reduction axis
+    size_t inner;   // product of dims after axis
 
-// Convert multi-dimensional indices back to flat, skipping a specific axis
-size_t output_flat_index(const std::vector<size_t>& indices, int skip_axis,
-                         const Shape& out_shape, bool keepdim) {
-    const auto& out_dims = out_shape.dims();
-    const auto& out_strides = out_shape.strides();
-    size_t idx = 0;
-    size_t out_i = 0;
-    for (size_t i = 0; i < indices.size(); ++i) {
-        if (static_cast<int>(i) == skip_axis) {
-            if (keepdim) out_i++;
-            continue;
-        }
-        idx += indices[i] * out_strides[out_i];
-        out_i++;
+    AxisDecomp(const std::vector<size_t>& dims, int axis) {
+        outer = 1;
+        for (int i = 0; i < axis; ++i) outer *= dims[i];
+        reduce = dims[axis];
+        inner = 1;
+        for (int i = axis + 1; i < static_cast<int>(dims.size()); ++i) inner *= dims[i];
     }
-    return idx;
-}
+};
 
 } // anonymous namespace
 
@@ -113,37 +100,43 @@ Tensor prod(const Tensor& a) {
 }
 
 float variance(const Tensor& a) {
-    float m = mean(a).item();
     const float* p = a.data_ptr();
+    size_t n = a.numel();
+    // Compute mean directly without temporary Tensor
+    float s = 0;
+    for (size_t i = 0; i < n; ++i) s += p[i];
+    float m = s / static_cast<float>(n);
     float var = 0;
-    for (size_t i = 0; i < a.numel(); ++i) {
+    for (size_t i = 0; i < n; ++i) {
         float diff = p[i] - m;
         var += diff * diff;
     }
-    return var / static_cast<float>(a.numel());
+    return var / static_cast<float>(n);
 }
 
 float std_dev(const Tensor& a) {
     return std::sqrt(variance(a));
 }
 
-// ===================== Axis reductions =====================
+// ===================== Axis reductions (nested loop) =====================
 
 Tensor sum(const Tensor& a, int axis, bool keepdim) {
     int r = resolve_axis(axis, a.ndim());
     Shape out_shape = reduced_shape(a.shape(), axis, keepdim);
     Tensor result = Tensor::zeros(out_shape);
 
-    const auto& dims = a.shape().dims();
-    const auto& strides = a.shape().strides();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, keepdim);
-        rp[out_idx] += ap[i];
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                rp[dst_base + i] += ap[src_base + i];
+            }
+        }
     }
     return result;
 }
@@ -164,15 +157,19 @@ Tensor max(const Tensor& a, int axis, bool keepdim) {
     Shape out_shape = reduced_shape(a.shape(), axis, keepdim);
     Tensor result = Tensor::full(out_shape, -std::numeric_limits<float>::infinity());
 
-    const auto& dims = a.shape().dims();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, keepdim);
-        if (ap[i] > rp[out_idx]) rp[out_idx] = ap[i];
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                float v = ap[src_base + i];
+                if (v > rp[dst_base + i]) rp[dst_base + i] = v;
+            }
+        }
     }
     return result;
 }
@@ -182,15 +179,19 @@ Tensor min(const Tensor& a, int axis, bool keepdim) {
     Shape out_shape = reduced_shape(a.shape(), axis, keepdim);
     Tensor result = Tensor::full(out_shape, std::numeric_limits<float>::infinity());
 
-    const auto& dims = a.shape().dims();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, keepdim);
-        if (ap[i] < rp[out_idx]) rp[out_idx] = ap[i];
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                float v = ap[src_base + i];
+                if (v < rp[dst_base + i]) rp[dst_base + i] = v;
+            }
+        }
     }
     return result;
 }
@@ -223,18 +224,22 @@ Tensor argmax(const Tensor& a, int axis) {
     Tensor result = Tensor::zeros(out_shape);
     Tensor max_vals = Tensor::full(out_shape, -std::numeric_limits<float>::infinity());
 
-    const auto& dims = a.shape().dims();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
     float* mp = max_vals.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, false);
-        if (ap[i] > mp[out_idx]) {
-            mp[out_idx] = ap[i];
-            rp[out_idx] = static_cast<float>(indices[r]);
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                float v = ap[src_base + i];
+                if (v > mp[dst_base + i]) {
+                    mp[dst_base + i] = v;
+                    rp[dst_base + i] = static_cast<float>(k);
+                }
+            }
         }
     }
     return result;
@@ -246,18 +251,22 @@ Tensor argmin(const Tensor& a, int axis) {
     Tensor result = Tensor::zeros(out_shape);
     Tensor min_vals = Tensor::full(out_shape, std::numeric_limits<float>::infinity());
 
-    const auto& dims = a.shape().dims();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
     float* mp = min_vals.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, false);
-        if (ap[i] < mp[out_idx]) {
-            mp[out_idx] = ap[i];
-            rp[out_idx] = static_cast<float>(indices[r]);
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                float v = ap[src_base + i];
+                if (v < mp[dst_base + i]) {
+                    mp[dst_base + i] = v;
+                    rp[dst_base + i] = static_cast<float>(k);
+                }
+            }
         }
     }
     return result;
@@ -293,18 +302,22 @@ Tensor norm(const Tensor& a, float p, int axis, bool keepdim) {
     Shape out_shape = reduced_shape(a.shape(), axis, keepdim);
     Tensor result = Tensor::zeros(out_shape);
 
-    const auto& dims = a.shape().dims();
     const float* ap = a.data_ptr();
     float* rp = result.data_ptr();
+    AxisDecomp ad(a.shape().dims(), r);
 
-    std::vector<size_t> indices;
-    for (size_t i = 0; i < a.numel(); ++i) {
-        flat_to_indices(i, dims, indices);
-        size_t out_idx = output_flat_index(indices, r, out_shape, keepdim);
-        rp[out_idx] += std::pow(std::abs(ap[i]), p);
+    for (size_t o = 0; o < ad.outer; ++o) {
+        for (size_t k = 0; k < ad.reduce; ++k) {
+            size_t src_base = (o * ad.reduce + k) * ad.inner;
+            size_t dst_base = o * ad.inner;
+            for (size_t i = 0; i < ad.inner; ++i) {
+                rp[dst_base + i] += std::pow(std::abs(ap[src_base + i]), p);
+            }
+        }
     }
 
-    for (size_t i = 0; i < result.numel(); ++i) {
+    size_t out_n = result.numel();
+    for (size_t i = 0; i < out_n; ++i) {
         rp[i] = std::pow(rp[i], 1.0f / p);
     }
     return result;
@@ -367,12 +380,30 @@ TopKResult topk(const Tensor& a, size_t k) {
     }
     if (k > a.numel()) k = a.numel();
 
-    std::vector<std::pair<float, size_t>> indexed(a.numel());
+    // Use min-heap of size k for O(n log k) instead of O(n log n)
     const float* ap = a.data_ptr();
-    for (size_t i = 0; i < a.numel(); ++i) {
-        indexed[i] = {ap[i], i};
+    size_t n = a.numel();
+
+    // pair: (value, index) — min-heap by value
+    std::vector<std::pair<float, size_t>> heap;
+    heap.reserve(k);
+
+    for (size_t i = 0; i < n; ++i) {
+        if (heap.size() < k) {
+            heap.push_back({ap[i], i});
+            std::push_heap(heap.begin(), heap.end(),
+                [](const auto& x, const auto& y) { return x.first > y.first; });
+        } else if (ap[i] > heap[0].first) {
+            std::pop_heap(heap.begin(), heap.end(),
+                [](const auto& x, const auto& y) { return x.first > y.first; });
+            heap.back() = {ap[i], i};
+            std::push_heap(heap.begin(), heap.end(),
+                [](const auto& x, const auto& y) { return x.first > y.first; });
+        }
     }
-    std::partial_sort(indexed.begin(), indexed.begin() + k, indexed.end(),
+
+    // Sort result in descending order
+    std::sort(heap.begin(), heap.end(),
         [](const auto& x, const auto& y) { return x.first > y.first; });
 
     Tensor values({k});
@@ -380,8 +411,8 @@ TopKResult topk(const Tensor& a, size_t k) {
     float* vp = values.data_ptr();
     float* ip = indices.data_ptr();
     for (size_t i = 0; i < k; ++i) {
-        vp[i] = indexed[i].first;
-        ip[i] = static_cast<float>(indexed[i].second);
+        vp[i] = heap[i].first;
+        ip[i] = static_cast<float>(heap[i].second);
     }
     return {values, indices};
 }
