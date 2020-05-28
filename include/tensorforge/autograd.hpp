@@ -11,6 +11,7 @@ Tensor sub(Tensor& a, Tensor& b);
 Tensor mul(Tensor& a, Tensor& b);
 Tensor div(Tensor& a, Tensor& b);
 Tensor matmul(Tensor& a, Tensor& b);
+Tensor matmul_nt(Tensor& a, Tensor& b);
 Tensor neg(Tensor& a);
 
 // Unary differentiable ops

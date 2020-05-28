@@ -337,6 +337,35 @@ float frobenius_norm(const Tensor& a) {
     return std::sqrt(sum);
 }
 
+Tensor matmul_nt(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 2 || b.ndim() != 2) {
+        throw std::invalid_argument("matmul_nt requires 2D tensors");
+    }
+    size_t M = a.dim(0), K = a.dim(1);
+    size_t N = b.dim(0), K2 = b.dim(1);
+    if (K != K2) {
+        throw std::invalid_argument(
+            "matmul_nt: inner dimensions mismatch (" +
+            std::to_string(K) + " vs " + std::to_string(K2) + ")");
+    }
+
+    Tensor result = Tensor::zeros({M, N});
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i = 0; i < M; ++i) {
+        for (size_t j = 0; j < N; ++j) {
+            float sum = 0;
+            for (size_t k = 0; k < K; ++k) {
+                sum += ap[i * K + k] * bp[j * K + k];
+            }
+            rp[i * N + j] = sum;
+        }
+    }
+    return result;
+}
+
 Tensor bmm(const Tensor& a, const Tensor& b) {
     if (a.ndim() != 3 || b.ndim() != 3) {
         throw std::invalid_argument("bmm requires 3D tensors");

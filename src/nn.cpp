@@ -39,9 +39,8 @@ Tensor Linear::forward(Tensor& input) {
     // input: [batch, in_features] or [in_features]
     // weight: [out_features, in_features]
     // output: [batch, out_features] or [out_features]
-
-    Tensor wt = tf::transpose(weight); // [in_features, out_features]
-    Tensor out = autograd::matmul(input, wt);
+    // Use matmul_nt to compute input @ weight^T without materializing transpose
+    Tensor out = autograd::matmul_nt(input, weight);
 
     if (use_bias_) {
         out = autograd::add(out, bias);
@@ -135,8 +134,51 @@ Tensor softmax(const Tensor& input, int axis) {
 }
 
 Tensor log_softmax(const Tensor& input, int axis) {
-    Tensor sm = softmax(input, axis);
-    return tf::log(sm);
+    // Direct computation: log_softmax(x) = x - max(x) - log(sum(exp(x - max(x))))
+    // Numerically stable and avoids 2x computation of softmax + log
+    if (input.ndim() == 1) {
+        const float* ip = input.data_ptr();
+        size_t n = input.numel();
+        float max_val = ip[0];
+        for (size_t i = 1; i < n; ++i) max_val = std::max(max_val, ip[i]);
+
+        float log_sum_exp = 0;
+        for (size_t i = 0; i < n; ++i) log_sum_exp += std::exp(ip[i] - max_val);
+        log_sum_exp = std::log(log_sum_exp);
+
+        Tensor result(input.shape());
+        float* rp = result.data_ptr();
+        for (size_t i = 0; i < n; ++i) {
+            rp[i] = ip[i] - max_val - log_sum_exp;
+        }
+        return result;
+    }
+
+    if (input.ndim() != 2) {
+        throw std::invalid_argument("log_softmax only supports 1D and 2D tensors");
+    }
+    size_t batch = input.dim(0);
+    size_t features = input.dim(1);
+    Tensor result(input.shape());
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t b = 0; b < batch; ++b) {
+        const float* row = ip + b * features;
+        float* out_row = rp + b * features;
+
+        float max_val = row[0];
+        for (size_t j = 1; j < features; ++j) max_val = std::max(max_val, row[j]);
+
+        float log_sum_exp = 0;
+        for (size_t j = 0; j < features; ++j) log_sum_exp += std::exp(row[j] - max_val);
+        log_sum_exp = std::log(log_sum_exp);
+
+        for (size_t j = 0; j < features; ++j) {
+            out_row[j] = row[j] - max_val - log_sum_exp;
+        }
+    }
+    return result;
 }
 
 Tensor Softmax::forward(Tensor& input) {

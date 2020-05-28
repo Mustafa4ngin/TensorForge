@@ -49,6 +49,10 @@ Tensor cholesky(const Tensor& a);
 // Frobenius norm of a matrix
 float frobenius_norm(const Tensor& a);
 
+// Matrix multiply with B transposed: A @ B^T without materializing transpose
+// a: [M, K], b: [N, K] -> result: [M, N]
+Tensor matmul_nt(const Tensor& a, const Tensor& b);
+
 // Batch matrix multiply (3D tensors: [B, M, K] x [B, K, N] -> [B, M, N])
 Tensor bmm(const Tensor& a, const Tensor& b);
 
