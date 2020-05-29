@@ -181,10 +181,13 @@ void to_csv(const Tensor& tensor, const std::string& path) {
     std::ofstream out(path);
     if (!out) throw std::runtime_error("Cannot open CSV file: " + path);
 
+    // Set format once instead of per element
+    out << std::fixed << std::setprecision(6);
+
     if (tensor.ndim() == 1) {
         const float* p = tensor.data_ptr();
         for (size_t i = 0; i < tensor.numel(); ++i) {
-            out << std::fixed << std::setprecision(6) << p[i] << "\n";
+            out << p[i] << "\n";
         }
     } else if (tensor.ndim() == 2) {
         size_t rows = tensor.dim(0);
@@ -193,15 +196,14 @@ void to_csv(const Tensor& tensor, const std::string& path) {
         for (size_t i = 0; i < rows; ++i) {
             for (size_t j = 0; j < cols; ++j) {
                 if (j > 0) out << ",";
-                out << std::fixed << std::setprecision(6) << p[i * cols + j];
+                out << p[i * cols + j];
             }
             out << "\n";
         }
     } else {
-        // Flatten for higher dims
         const float* p = tensor.data_ptr();
         for (size_t i = 0; i < tensor.numel(); ++i) {
-            out << std::fixed << std::setprecision(6) << p[i] << "\n";
+            out << p[i] << "\n";
         }
     }
 }

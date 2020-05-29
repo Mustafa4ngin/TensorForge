@@ -128,6 +128,8 @@ public:
 
 private:
     std::vector<std::shared_ptr<Module>> modules_;
+    mutable std::vector<Tensor*> cached_params_;
+    mutable bool params_dirty_ = true;
 };
 
 // Utility: compute softmax values

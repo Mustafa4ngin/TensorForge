@@ -297,9 +297,10 @@ Tensor softplus(const Tensor& a, float beta) {
 }
 
 Tensor gelu(const Tensor& a) {
+    static constexpr float SQRT_2_OVER_PI = 0.7978845608f;
     return unary_op(a, [](float x) {
         return 0.5f * x * (1.0f + std::tanh(
-            std::sqrt(2.0f / 3.14159265f) * (x + 0.044715f * x * x * x)));
+            SQRT_2_OVER_PI * (x + 0.044715f * x * x * x)));
     });
 }
 

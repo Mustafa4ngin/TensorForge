@@ -300,6 +300,7 @@ std::vector<Tensor*> BatchNorm1d::parameters() {
 // Sequential
 void Sequential::add(std::shared_ptr<Module> module) {
     modules_.push_back(std::move(module));
+    params_dirty_ = true;
 }
 
 Tensor Sequential::forward(Tensor& input) {
@@ -311,12 +312,15 @@ Tensor Sequential::forward(Tensor& input) {
 }
 
 std::vector<Tensor*> Sequential::parameters() {
-    std::vector<Tensor*> params;
-    for (auto& mod : modules_) {
-        auto mod_params = mod->parameters();
-        params.insert(params.end(), mod_params.begin(), mod_params.end());
+    if (params_dirty_) {
+        cached_params_.clear();
+        for (auto& mod : modules_) {
+            auto mod_params = mod->parameters();
+            cached_params_.insert(cached_params_.end(), mod_params.begin(), mod_params.end());
+        }
+        params_dirty_ = false;
     }
-    return params;
+    return cached_params_;
 }
 
 size_t Sequential::total_parameters() const {
