@@ -5,6 +5,7 @@
 #include <vector>
 #include <array>
 #include <mutex>
+#include <atomic>
 #include <memory>
 #include <stdexcept>
 
@@ -51,10 +52,10 @@ private:
 
     std::array<SizeClassBin, NUM_SIZE_CLASSES> bins_;
     mutable std::mutex mutex_;
-    size_t allocated_bytes_ = 0;
-    size_t cached_bytes_ = 0;
-    size_t num_allocations_ = 0;
-    size_t num_cache_hits_ = 0;
+    std::atomic<size_t> allocated_bytes_{0};
+    std::atomic<size_t> cached_bytes_{0};
+    std::atomic<size_t> num_allocations_{0};
+    std::atomic<size_t> num_cache_hits_{0};
 };
 
 // Arena allocator: bump-pointer allocation for batch tensor operations

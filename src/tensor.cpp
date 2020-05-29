@@ -1,5 +1,6 @@
 #include "tensorforge/tensor.hpp"
 #include <cmath>
+#include <cstring>
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
@@ -39,15 +40,18 @@ Tensor Tensor::full(const Shape& shape, float val, DType dtype) {
 
 Tensor Tensor::arange(float start, float end, float step) {
     if (step == 0) throw std::invalid_argument("Step cannot be zero");
-    std::vector<float> vals;
-    if (step > 0) {
-        for (float v = start; v < end; v += step) vals.push_back(v);
-    } else {
-        for (float v = start; v > end; v += step) vals.push_back(v);
+    // Compute size directly without temporary vector
+    size_t n = 0;
+    if (step > 0 && start < end) {
+        n = static_cast<size_t>(std::ceil((end - start) / step));
+    } else if (step < 0 && start > end) {
+        n = static_cast<size_t>(std::ceil((start - end) / (-step)));
     }
-    Tensor t({vals.size()});
+    Tensor t({n});
     float* p = t.data_ptr();
-    for (size_t i = 0; i < vals.size(); ++i) p[i] = vals[i];
+    for (size_t i = 0; i < n; ++i) {
+        p[i] = start + static_cast<float>(i) * step;
+    }
     return t;
 }
 
@@ -82,8 +86,7 @@ Tensor Tensor::from_vector(const std::vector<float>& data, const Shape& shape) {
             " (numel=" + std::to_string(shape.numel()) + ")");
     }
     Tensor t(shape);
-    float* p = t.data_ptr();
-    for (size_t i = 0; i < data.size(); ++i) p[i] = data[i];
+    std::memcpy(t.data_ptr(), data.data(), data.size() * sizeof(float));
     return t;
 }
 
@@ -263,17 +266,32 @@ void Tensor::backward() {
 }
 
 void Tensor::backward(const Tensor& grad_output) {
-    // Topological sort of computation graph
+    // Iterative topological sort (avoids std::function heap alloc + stack overflow)
     std::vector<GradFn*> topo_order;
     std::unordered_set<GradFn*> visited;
 
-    std::function<void(GradFn*)> build_topo = [&](GradFn* fn) {
-        if (!fn || visited.count(fn)) return;
-        visited.insert(fn);
-        for (auto& next : fn->next_functions) {
-            build_topo(next.get());
+    // Iterative DFS using explicit stack
+    auto build_topo = [&](GradFn* root) {
+        if (!root) return;
+        struct Frame { GradFn* fn; size_t child_idx; };
+        std::vector<Frame> stack;
+        stack.push_back({root, 0});
+        visited.insert(root);
+
+        while (!stack.empty()) {
+            auto& top = stack.back();
+            if (top.child_idx < top.fn->next_functions.size()) {
+                GradFn* child = top.fn->next_functions[top.child_idx].get();
+                top.child_idx++;
+                if (child && visited.find(child) == visited.end()) {
+                    visited.insert(child);
+                    stack.push_back({child, 0});
+                }
+            } else {
+                topo_order.push_back(top.fn);
+                stack.pop_back();
+            }
         }
-        topo_order.push_back(fn);
     };
 
     // Accumulate gradient for this tensor
@@ -346,8 +364,7 @@ void Tensor::fill_(float val) {
 }
 
 void Tensor::zero_() {
-    float* p = data_ptr();
-    for (size_t i = 0; i < numel(); ++i) p[i] = 0.0f;
+    std::memset(data_ptr(), 0, numel() * sizeof(float));
 }
 
 void Tensor::add_(float val) {
@@ -372,11 +389,7 @@ void Tensor::copy_from(const Tensor& other) {
     if (shape_ != other.shape_) {
         throw std::invalid_argument("copy_from: shape mismatch");
     }
-    const float* src = other.data_ptr();
-    float* dst = data_ptr();
-    for (size_t i = 0; i < numel(); ++i) {
-        dst[i] = src[i];
-    }
+    std::memcpy(data_ptr(), other.data_ptr(), numel() * sizeof(float));
 }
 
 bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {

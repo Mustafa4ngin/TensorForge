@@ -258,11 +258,16 @@ Tensor BatchNorm1d::forward(Tensor& input) {
             batch_var[j] = sum / static_cast<float>(batch);
         }
 
-        // Normalize
+        // Precompute inverse standard deviation once per feature
+        std::vector<float> inv_std(feat);
+        for (size_t j = 0; j < feat; ++j) {
+            inv_std[j] = 1.0f / std::sqrt(batch_var[j] + eps_);
+        }
+
+        // Normalize using precomputed inv_std (avoids sqrt per element)
         for (size_t i = 0; i < batch; ++i) {
             for (size_t j = 0; j < feat; ++j) {
-                float x_hat = (ip[i * feat + j] - batch_mean[j]) /
-                              std::sqrt(batch_var[j] + eps_);
+                float x_hat = (ip[i * feat + j] - batch_mean[j]) * inv_std[j];
                 rp[i * feat + j] = gp[j] * x_hat + bp[j];
             }
         }

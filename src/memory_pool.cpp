@@ -49,65 +49,64 @@ size_t MemoryPool::class_size(size_t cls) {
 void* MemoryPool::allocate(size_t size) {
     if (size == 0) return nullptr;
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    num_allocations_++;
+    num_allocations_.fetch_add(1, std::memory_order_relaxed);
 
     if (size > MAX_POOLED_SIZE) {
         void* ptr = std::aligned_alloc(64, size);
         if (!ptr) throw std::bad_alloc();
-        allocated_bytes_ += size;
+        allocated_bytes_.fetch_add(size, std::memory_order_relaxed);
         return ptr;
     }
 
     size_t cls = size_class(size);
     size_t actual_size = class_size(cls);
-    auto& bin = bins_[cls];
 
-    if (bin.free_list) {
-        // Reuse cached block
-        FreeBlock* block = bin.free_list;
-        bin.free_list = block->next;
-        bin.cached_count--;
-        cached_bytes_ -= actual_size;
-        num_cache_hits_++;
-        return block;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto& bin = bins_[cls];
+        if (bin.free_list) {
+            FreeBlock* block = bin.free_list;
+            bin.free_list = block->next;
+            bin.cached_count--;
+            cached_bytes_.fetch_sub(actual_size, std::memory_order_relaxed);
+            num_cache_hits_.fetch_add(1, std::memory_order_relaxed);
+            return block;
+        }
     }
 
-    // Allocate new block
+    // Allocate new block (no lock needed for malloc)
     void* ptr = std::aligned_alloc(64, actual_size);
     if (!ptr) throw std::bad_alloc();
-    allocated_bytes_ += actual_size;
+    allocated_bytes_.fetch_add(actual_size, std::memory_order_relaxed);
     return ptr;
 }
 
 void MemoryPool::deallocate(void* ptr, size_t size) {
     if (!ptr || size == 0) return;
 
-    std::lock_guard<std::mutex> lock(mutex_);
-
     if (size > MAX_POOLED_SIZE) {
         std::free(ptr);
-        allocated_bytes_ -= size;
+        allocated_bytes_.fetch_sub(size, std::memory_order_relaxed);
         return;
     }
 
     size_t cls = size_class(size);
     size_t actual_size = class_size(cls);
+
+    std::lock_guard<std::mutex> lock(mutex_);
     auto& bin = bins_[cls];
 
     if (bin.cached_count >= bin.max_cached) {
-        // Bin is full, free directly
         std::free(ptr);
-        allocated_bytes_ -= actual_size;
+        allocated_bytes_.fetch_sub(actual_size, std::memory_order_relaxed);
         return;
     }
 
-    // Add to free list
     FreeBlock* block = static_cast<FreeBlock*>(ptr);
     block->next = bin.free_list;
     bin.free_list = block;
     bin.cached_count++;
-    cached_bytes_ += actual_size;
+    cached_bytes_.fetch_add(actual_size, std::memory_order_relaxed);
 }
 
 void MemoryPool::clear() {
@@ -126,29 +125,26 @@ void MemoryPool::clear() {
 }
 
 size_t MemoryPool::allocated_bytes() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return allocated_bytes_;
+    return allocated_bytes_.load(std::memory_order_relaxed);
 }
 
 size_t MemoryPool::cached_bytes() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return cached_bytes_;
+    return cached_bytes_.load(std::memory_order_relaxed);
 }
 
 size_t MemoryPool::num_allocations() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return num_allocations_;
+    return num_allocations_.load(std::memory_order_relaxed);
 }
 
 size_t MemoryPool::num_cache_hits() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return num_cache_hits_;
+    return num_cache_hits_.load(std::memory_order_relaxed);
 }
 
 float MemoryPool::cache_hit_rate() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (num_allocations_ == 0) return 0.0f;
-    return static_cast<float>(num_cache_hits_) / static_cast<float>(num_allocations_);
+    size_t allocs = num_allocations_.load(std::memory_order_relaxed);
+    if (allocs == 0) return 0.0f;
+    return static_cast<float>(num_cache_hits_.load(std::memory_order_relaxed)) /
+           static_cast<float>(allocs);
 }
 
 // ============================================================
