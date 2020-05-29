@@ -126,9 +126,9 @@ Tensor shuffle(const Tensor& a) {
     for (size_t i = n - 1; i > 0; --i) {
         std::uniform_int_distribution<size_t> dist(0, i);
         size_t j = dist(eng.generator());
-        for (size_t k = 0; k < row_size; ++k) {
-            std::swap(rp[i * row_size + k], rp[j * row_size + k]);
-        }
+        // Bulk swap using swap_ranges instead of element-by-element
+        std::swap_ranges(rp + i * row_size, rp + (i + 1) * row_size,
+                         rp + j * row_size);
     }
     return result;
 }

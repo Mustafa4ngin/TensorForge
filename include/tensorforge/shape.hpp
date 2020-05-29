@@ -49,6 +49,7 @@ public:
 private:
     std::vector<size_t> dims_;
     std::vector<size_t> strides_;
+    size_t numel_ = 1;
 
     void compute_strides();
     int resolve_axis(int axis) const;

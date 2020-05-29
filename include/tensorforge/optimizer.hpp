@@ -13,6 +13,8 @@ public:
     virtual ~Optimizer() = default;
     virtual void step() = 0;
     virtual void zero_grad();
+    virtual float lr() const = 0;
+    virtual void set_lr(float lr) = 0;
     size_t num_params() const { return params_.size(); }
 protected:
     std::vector<Tensor*> params_;
@@ -25,8 +27,8 @@ public:
         float momentum = 0.0f, float weight_decay = 0.0f);
     void step() override;
 
-    float lr() const { return lr_; }
-    void set_lr(float lr) { lr_ = lr; }
+    float lr() const override { return lr_; }
+    void set_lr(float lr) override { lr_ = lr; }
 
 private:
     float lr_;
@@ -43,13 +45,15 @@ public:
          float eps = 1e-8f, float weight_decay = 0.0f);
     void step() override;
 
-    float lr() const { return lr_; }
-    void set_lr(float lr) { lr_ = lr; }
+    float lr() const override { return lr_; }
+    void set_lr(float lr) override { lr_ = lr; }
     int step_count() const { return t_; }
 
 private:
     float lr_, beta1_, beta2_, eps_, weight_decay_;
     int t_ = 0;
+    float beta1_power_ = 1.0f;  // running product: beta1^t
+    float beta2_power_ = 1.0f;  // running product: beta2^t
     std::vector<Tensor> m_;  // first moment
     std::vector<Tensor> v_;  // second moment
 };

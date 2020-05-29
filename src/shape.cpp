@@ -12,11 +12,16 @@ Shape::Shape(std::vector<size_t> dims) : dims_(std::move(dims)) {
 
 void Shape::compute_strides() {
     strides_.resize(dims_.size());
-    if (dims_.empty()) return;
+    if (dims_.empty()) {
+        numel_ = 1;
+        return;
+    }
     strides_.back() = 1;
     for (int i = static_cast<int>(dims_.size()) - 2; i >= 0; --i) {
         strides_[i] = strides_[i + 1] * dims_[i + 1];
     }
+    numel_ = std::accumulate(dims_.begin(), dims_.end(),
+                              size_t(1), std::multiplies<>());
 }
 
 int Shape::resolve_axis(int axis) const {
@@ -34,9 +39,7 @@ int Shape::resolve_axis(int axis) const {
 size_t Shape::ndim() const { return dims_.size(); }
 
 size_t Shape::numel() const {
-    if (dims_.empty()) return 1;
-    return std::accumulate(dims_.begin(), dims_.end(),
-                           size_t(1), std::multiplies<>());
+    return numel_;
 }
 
 size_t Shape::operator[](int axis) const {

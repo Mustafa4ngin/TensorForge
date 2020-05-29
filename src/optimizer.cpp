@@ -71,8 +71,11 @@ Adam::Adam(std::vector<Tensor*> params, float lr,
 
 void Adam::step() {
     t_++;
-    float bias_corr1 = 1.0f - std::pow(beta1_, static_cast<float>(t_));
-    float bias_corr2 = 1.0f - std::pow(beta2_, static_cast<float>(t_));
+    // Running product avoids pow() per step
+    beta1_power_ *= beta1_;
+    beta2_power_ *= beta2_;
+    float bias_corr1 = 1.0f - beta1_power_;
+    float bias_corr2 = 1.0f - beta2_power_;
 
     for (size_t i = 0; i < params_.size(); ++i) {
         Tensor* p = params_[i];
@@ -108,33 +111,19 @@ void Adam::step() {
 
 StepLR::StepLR(Optimizer& optimizer, int step_size, float gamma)
     : optimizer_(optimizer), step_size_(step_size), gamma_(gamma) {
-    // Store base LR from the first parameter
-    if (auto* sgd = dynamic_cast<SGD*>(&optimizer_)) {
-        base_lr_ = sgd->lr();
-    } else if (auto* adam = dynamic_cast<Adam*>(&optimizer_)) {
-        base_lr_ = adam->lr();
-    }
+    base_lr_ = optimizer_.lr();
 }
 
 void StepLR::step() {
     epoch_++;
     if (epoch_ % step_size_ == 0) {
         float new_lr = base_lr_ * std::pow(gamma_, static_cast<float>(epoch_ / step_size_));
-        if (auto* sgd = dynamic_cast<SGD*>(&optimizer_)) {
-            sgd->set_lr(new_lr);
-        } else if (auto* adam = dynamic_cast<Adam*>(&optimizer_)) {
-            adam->set_lr(new_lr);
-        }
+        optimizer_.set_lr(new_lr);
     }
 }
 
 float StepLR::current_lr() const {
-    if (auto* sgd = dynamic_cast<SGD*>(&optimizer_)) {
-        return sgd->lr();
-    } else if (auto* adam = dynamic_cast<Adam*>(&optimizer_)) {
-        return adam->lr();
-    }
-    return 0.0f;
+    return optimizer_.lr();
 }
 
 } // namespace optim
