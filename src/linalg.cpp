@@ -436,4 +436,233 @@ Tensor diag(const Tensor& a) {
     throw std::invalid_argument("diag requires 1D or 2D tensor");
 }
 
+QRResult qr(const Tensor& a) {
+    if (a.ndim() != 2) {
+        throw std::invalid_argument("qr requires 2D tensor");
+    }
+    size_t M = a.dim(0), N = a.dim(1);
+    if (M < N) {
+        throw std::invalid_argument("qr requires M >= N");
+    }
+
+    // Modified Gram-Schmidt
+    // Copy columns of A into Q
+    Tensor Q = a.clone();
+    Tensor R = Tensor::zeros({N, N});
+    float* qp = Q.data_ptr();
+    float* rp = R.data_ptr();
+
+    for (size_t j = 0; j < N; ++j) {
+        // Orthogonalize column j against all previous columns
+        for (size_t i = 0; i < j; ++i) {
+            // r_ij = <q_i, q_j>
+            float rij = 0;
+            for (size_t k = 0; k < M; ++k) {
+                rij += qp[k * N + i] * qp[k * N + j];
+            }
+            rp[i * N + j] = rij;
+            // q_j = q_j - r_ij * q_i
+            for (size_t k = 0; k < M; ++k) {
+                qp[k * N + j] -= rij * qp[k * N + i];
+            }
+        }
+        // r_jj = ||q_j||
+        float norm = 0;
+        for (size_t k = 0; k < M; ++k) {
+            norm += qp[k * N + j] * qp[k * N + j];
+        }
+        norm = std::sqrt(norm);
+        rp[j * N + j] = norm;
+        // Normalize q_j
+        if (norm > 1e-12f) {
+            for (size_t k = 0; k < M; ++k) {
+                qp[k * N + j] /= norm;
+            }
+        }
+    }
+
+    return {Q, R};
+}
+
+EigResult eig_symmetric(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("eig_symmetric requires square matrix");
+    }
+    size_t N = a.dim(0);
+
+    // Work on a copy for eigenvalues
+    Tensor A = a.clone();
+    float* ap = A.data_ptr();
+
+    // Initialize eigenvectors to identity
+    Tensor V = Tensor::eye(N);
+    float* vp = V.data_ptr();
+
+    size_t max_iter = 100 * N * N;
+
+    for (size_t iter = 0; iter < max_iter; ++iter) {
+        // Find largest off-diagonal element
+        size_t p = 0, q = 1;
+        float max_val = 0;
+        for (size_t i = 0; i < N; ++i) {
+            for (size_t j = i + 1; j < N; ++j) {
+                float v = std::abs(ap[i * N + j]);
+                if (v > max_val) {
+                    max_val = v;
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+
+        // Check convergence
+        if (max_val < 1e-10f) break;
+
+        // Compute Givens rotation angle
+        float app = ap[p * N + p];
+        float aqq = ap[q * N + q];
+        float apq = ap[p * N + q];
+
+        float theta;
+        if (std::abs(app - aqq) < 1e-12f) {
+            theta = static_cast<float>(M_PI) / 4.0f;
+        } else {
+            theta = 0.5f * std::atan2(2.0f * apq, app - aqq);
+        }
+        float c = std::cos(theta);
+        float s = std::sin(theta);
+
+        // Apply Givens rotation: A' = G^T * A * G
+        // Update rows and columns p and q
+        for (size_t i = 0; i < N; ++i) {
+            if (i != p && i != q) {
+                float aip = ap[i * N + p];
+                float aiq = ap[i * N + q];
+                ap[i * N + p] = c * aip + s * aiq;
+                ap[i * N + q] = -s * aip + c * aiq;
+                ap[p * N + i] = ap[i * N + p];
+                ap[q * N + i] = ap[i * N + q];
+            }
+        }
+        float new_pp = c * c * app + 2 * s * c * apq + s * s * aqq;
+        float new_qq = s * s * app - 2 * s * c * apq + c * c * aqq;
+        ap[p * N + p] = new_pp;
+        ap[q * N + q] = new_qq;
+        ap[p * N + q] = 0;
+        ap[q * N + p] = 0;
+
+        // Update eigenvector matrix
+        for (size_t i = 0; i < N; ++i) {
+            float vip = vp[i * N + p];
+            float viq = vp[i * N + q];
+            vp[i * N + p] = c * vip + s * viq;
+            vp[i * N + q] = -s * vip + c * viq;
+        }
+    }
+
+    // Extract eigenvalues
+    Tensor eigenvalues({N});
+    float* ep = eigenvalues.data_ptr();
+    for (size_t i = 0; i < N; ++i) {
+        ep[i] = ap[i * N + i];
+    }
+
+    // Sort eigenvalues (ascending) and rearrange eigenvectors
+    std::vector<size_t> indices(N);
+    for (size_t i = 0; i < N; ++i) indices[i] = i;
+    std::sort(indices.begin(), indices.end(),
+              [&ep](size_t a, size_t b) { return ep[a] < ep[b]; });
+
+    Tensor sorted_vals({N});
+    Tensor sorted_vecs({N, N});
+    float* svp = sorted_vals.data_ptr();
+    float* svep = sorted_vecs.data_ptr();
+
+    for (size_t i = 0; i < N; ++i) {
+        svp[i] = ep[indices[i]];
+        for (size_t j = 0; j < N; ++j) {
+            svep[j * N + i] = vp[j * N + indices[i]];
+        }
+    }
+
+    return {sorted_vals, sorted_vecs};
+}
+
+float spectral_norm(const Tensor& a) {
+    if (a.ndim() != 2) {
+        throw std::invalid_argument("spectral_norm requires 2D tensor");
+    }
+    // Spectral norm = largest singular value = sqrt(largest eigenvalue of A^T * A)
+    Tensor at = transpose(a);
+    Tensor ata = matmul(at, a);
+    auto [eigenvalues, eigenvectors] = eig_symmetric(ata);
+
+    // Eigenvalues are sorted ascending, largest is last
+    size_t n = eigenvalues.dim(0);
+    float max_eig = eigenvalues.at_flat(n - 1);
+    if (max_eig < 0) max_eig = 0; // numerical safety
+    return std::sqrt(max_eig);
+}
+
+Tensor matrix_power(const Tensor& a, int n) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) {
+        throw std::invalid_argument("matrix_power requires square matrix");
+    }
+    size_t sz = a.dim(0);
+
+    if (n == 0) {
+        return Tensor::eye(sz);
+    }
+
+    if (n < 0) {
+        // A^(-n) = (A^(-1))^n
+        Tensor inv = inverse(a);
+        return matrix_power(inv, -n);
+    }
+
+    // Repeated squaring for positive n
+    Tensor result = Tensor::eye(sz);
+    Tensor base = a.clone();
+    int exp = n;
+
+    while (exp > 0) {
+        if (exp % 2 == 1) {
+            result = matmul(result, base);
+        }
+        base = matmul(base, base);
+        exp /= 2;
+    }
+
+    return result;
+}
+
+Tensor kron(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 2 || b.ndim() != 2) {
+        throw std::invalid_argument("kron requires 2D tensors");
+    }
+    size_t M1 = a.dim(0), N1 = a.dim(1);
+    size_t M2 = b.dim(0), N2 = b.dim(1);
+    size_t RM = M1 * M2, RN = N1 * N2;
+
+    Tensor result({RM, RN});
+    const float* ap = a.data_ptr();
+    const float* bp = b.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i1 = 0; i1 < M1; ++i1) {
+        for (size_t j1 = 0; j1 < N1; ++j1) {
+            float aij = ap[i1 * N1 + j1];
+            for (size_t i2 = 0; i2 < M2; ++i2) {
+                for (size_t j2 = 0; j2 < N2; ++j2) {
+                    size_t r = i1 * M2 + i2;
+                    size_t c = j1 * N2 + j2;
+                    rp[r * RN + c] = aij * bp[i2 * N2 + j2];
+                }
+            }
+        }
+    }
+
+    return result;
+}
+
 } // namespace tf

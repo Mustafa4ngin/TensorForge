@@ -156,5 +156,75 @@ public:
     std::string name() const override { return "Flatten"; }
 };
 
+// Layer Normalization
+class LayerNorm : public Module {
+public:
+    explicit LayerNorm(size_t normalized_size, float eps = 1e-5f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "LayerNorm"; }
+    Tensor gamma;
+    Tensor beta;
+    float eps_;
+    size_t normalized_size_;
+};
+
+// Embedding lookup table
+class Embedding : public Module {
+public:
+    Embedding(size_t num_embeddings, size_t embedding_dim);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "Embedding"; }
+    Tensor weight; // [num_embeddings, embedding_dim]
+    size_t num_embeddings_, embedding_dim_;
+};
+
+// 1D Convolution
+class Conv1d : public Module {
+public:
+    Conv1d(size_t in_channels, size_t out_channels, size_t kernel_size,
+           size_t stride = 1, size_t padding = 0, bool use_bias = true);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "Conv1d"; }
+    Tensor weight; // [out_channels, in_channels, kernel_size]
+    Tensor bias;   // [out_channels]
+    bool use_bias_;
+    size_t in_channels_, out_channels_, kernel_size_, stride_, padding_;
+};
+
+// Max Pooling 1D
+class MaxPool1d : public Module {
+public:
+    explicit MaxPool1d(size_t kernel_size, size_t stride = 0);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "MaxPool1d"; }
+    size_t kernel_size_, stride_;
+};
+
+// Average Pooling 1D
+class AvgPool1d : public Module {
+public:
+    explicit AvgPool1d(size_t kernel_size, size_t stride = 0);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "AvgPool1d"; }
+    size_t kernel_size_, stride_;
+};
+
+// RMSNorm (Root Mean Square Layer Normalization)
+class RMSNorm : public Module {
+public:
+    explicit RMSNorm(size_t size, float eps = 1e-6f);
+    Tensor forward(Tensor& input) override;
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "RMSNorm"; }
+    Tensor weight;
+    float eps_;
+    size_t size_;
+};
+
 } // namespace nn
 } // namespace tf

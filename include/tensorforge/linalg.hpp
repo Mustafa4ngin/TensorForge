@@ -62,4 +62,27 @@ Tensor cross(const Tensor& a, const Tensor& b);
 // Diagonal extraction
 Tensor diag(const Tensor& a);
 
+// QR decomposition: A = Q * R where Q is orthogonal, R is upper triangular
+struct QRResult {
+    Tensor Q;
+    Tensor R;
+};
+QRResult qr(const Tensor& a);
+
+// Eigenvalue decomposition for symmetric matrices (Jacobi method)
+struct EigResult {
+    Tensor eigenvalues;   // 1D: sorted eigenvalues
+    Tensor eigenvectors;  // 2D: columns are eigenvectors
+};
+EigResult eig_symmetric(const Tensor& a);
+
+// Matrix norm (Frobenius already exists, add spectral)
+float spectral_norm(const Tensor& a);
+
+// Matrix power: A^n
+Tensor matrix_power(const Tensor& a, int n);
+
+// Kronecker product
+Tensor kron(const Tensor& a, const Tensor& b);
+
 } // namespace tf

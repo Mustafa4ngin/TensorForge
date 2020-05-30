@@ -359,5 +359,287 @@ Tensor Flatten::forward(Tensor& input) {
     return input.flatten();
 }
 
+// LayerNorm
+LayerNorm::LayerNorm(size_t normalized_size, float eps)
+    : eps_(eps), normalized_size_(normalized_size) {
+    gamma = Tensor::ones({normalized_size});
+    gamma.set_requires_grad(true);
+    beta = Tensor::zeros({normalized_size});
+    beta.set_requires_grad(true);
+}
+
+Tensor LayerNorm::forward(Tensor& input) {
+    // Normalize over the last dimension
+    // Supports 1D [features] and 2D [batch, features]
+    size_t feat = normalized_size_;
+    size_t num_rows = input.numel() / feat;
+
+    Tensor result(input.shape());
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+    const float* gp = gamma.data_ptr();
+    const float* bp = beta.data_ptr();
+
+    for (size_t r = 0; r < num_rows; ++r) {
+        const float* row = ip + r * feat;
+        float* out_row = rp + r * feat;
+
+        // Compute mean
+        float mean = 0.0f;
+        for (size_t j = 0; j < feat; ++j) {
+            mean += row[j];
+        }
+        mean /= static_cast<float>(feat);
+
+        // Compute variance
+        float var = 0.0f;
+        for (size_t j = 0; j < feat; ++j) {
+            float d = row[j] - mean;
+            var += d * d;
+        }
+        var /= static_cast<float>(feat);
+
+        float inv_std = 1.0f / std::sqrt(var + eps_);
+
+        // Normalize, scale, shift
+        for (size_t j = 0; j < feat; ++j) {
+            float x_hat = (row[j] - mean) * inv_std;
+            out_row[j] = gp[j] * x_hat + bp[j];
+        }
+    }
+    return result;
+}
+
+std::vector<Tensor*> LayerNorm::parameters() {
+    return {&gamma, &beta};
+}
+
+// Embedding
+Embedding::Embedding(size_t num_embeddings, size_t embedding_dim)
+    : num_embeddings_(num_embeddings), embedding_dim_(embedding_dim) {
+    // Initialize weight with normal distribution
+    auto& eng = RandomEngine::instance();
+    weight = Tensor(Shape({num_embeddings, embedding_dim}));
+    float* wp = weight.data_ptr();
+    std::normal_distribution<float> dist(0.0f, 1.0f);
+    for (size_t i = 0; i < num_embeddings * embedding_dim; ++i) {
+        wp[i] = dist(eng.generator());
+    }
+    weight.set_requires_grad(true);
+}
+
+Tensor Embedding::forward(Tensor& input) {
+    // Input: 1D tensor of integer indices
+    // Output: [input.numel(), embedding_dim]
+    size_t n = input.numel();
+    Tensor result(Shape({n, embedding_dim_}));
+    const float* ip = input.data_ptr();
+    const float* wp = weight.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t i = 0; i < n; ++i) {
+        size_t idx = static_cast<size_t>(ip[i]);
+        if (idx >= num_embeddings_) {
+            throw std::out_of_range("Embedding index out of range");
+        }
+        const float* row = wp + idx * embedding_dim_;
+        float* out_row = rp + i * embedding_dim_;
+        for (size_t j = 0; j < embedding_dim_; ++j) {
+            out_row[j] = row[j];
+        }
+    }
+    return result;
+}
+
+std::vector<Tensor*> Embedding::parameters() {
+    return {&weight};
+}
+
+// Conv1d
+Conv1d::Conv1d(size_t in_channels, size_t out_channels, size_t kernel_size,
+               size_t stride, size_t padding, bool use_bias)
+    : use_bias_(use_bias), in_channels_(in_channels), out_channels_(out_channels),
+      kernel_size_(kernel_size), stride_(stride), padding_(padding) {
+    // Initialize weight with kaiming_uniform: fan_in = in_channels * kernel_size
+    size_t fan_in = in_channels * kernel_size;
+    weight = kaiming_uniform(fan_in, out_channels, {out_channels, in_channels, kernel_size});
+    weight.set_requires_grad(true);
+
+    if (use_bias) {
+        float bound = 1.0f / std::sqrt(static_cast<float>(fan_in));
+        bias = Tensor(Shape({out_channels}));
+        auto& eng = RandomEngine::instance();
+        float* bp = bias.data_ptr();
+        std::uniform_real_distribution<float> dist(-bound, bound);
+        for (size_t i = 0; i < out_channels; ++i) {
+            bp[i] = dist(eng.generator());
+        }
+        bias.set_requires_grad(true);
+    }
+}
+
+Tensor Conv1d::forward(Tensor& input) {
+    // Input: [batch, in_channels, length]
+    // Weight: [out_channels, in_channels, kernel_size]
+    // Output: [batch, out_channels, out_length]
+    if (input.ndim() != 3) {
+        throw std::invalid_argument("Conv1d expects 3D input [batch, in_channels, length]");
+    }
+    size_t batch = input.dim(0);
+    size_t ic = input.dim(1);
+    size_t length = input.dim(2);
+
+    if (ic != in_channels_) {
+        throw std::invalid_argument("Conv1d: input channels mismatch");
+    }
+
+    size_t out_length = (length + 2 * padding_ - kernel_size_) / stride_ + 1;
+    Tensor result = Tensor::zeros({batch, out_channels_, out_length});
+
+    const float* ip = input.data_ptr();
+    const float* wp = weight.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t b = 0; b < batch; ++b) {
+        for (size_t oc = 0; oc < out_channels_; ++oc) {
+            for (size_t ol = 0; ol < out_length; ++ol) {
+                float sum = 0.0f;
+                for (size_t c = 0; c < in_channels_; ++c) {
+                    for (size_t k = 0; k < kernel_size_; ++k) {
+                        int in_pos = static_cast<int>(ol * stride_ + k) -
+                                     static_cast<int>(padding_);
+                        if (in_pos >= 0 && static_cast<size_t>(in_pos) < length) {
+                            float input_val = ip[b * ic * length + c * length + in_pos];
+                            float weight_val = wp[oc * in_channels_ * kernel_size_ +
+                                                  c * kernel_size_ + k];
+                            sum += input_val * weight_val;
+                        }
+                    }
+                }
+                if (use_bias_) {
+                    sum += bias.data_ptr()[oc];
+                }
+                rp[b * out_channels_ * out_length + oc * out_length + ol] = sum;
+            }
+        }
+    }
+    return result;
+}
+
+std::vector<Tensor*> Conv1d::parameters() {
+    if (use_bias_) return {&weight, &bias};
+    return {&weight};
+}
+
+// MaxPool1d
+MaxPool1d::MaxPool1d(size_t kernel_size, size_t stride)
+    : kernel_size_(kernel_size), stride_(stride == 0 ? kernel_size : stride) {}
+
+Tensor MaxPool1d::forward(Tensor& input) {
+    // Input: [batch, channels, length]
+    if (input.ndim() != 3) {
+        throw std::invalid_argument("MaxPool1d expects 3D input [batch, channels, length]");
+    }
+    size_t batch = input.dim(0);
+    size_t channels = input.dim(1);
+    size_t length = input.dim(2);
+    size_t out_length = (length - kernel_size_) / stride_ + 1;
+
+    Tensor result(Shape({batch, channels, out_length}));
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t b = 0; b < batch; ++b) {
+        for (size_t c = 0; c < channels; ++c) {
+            for (size_t ol = 0; ol < out_length; ++ol) {
+                size_t start = ol * stride_;
+                float max_val = ip[b * channels * length + c * length + start];
+                for (size_t k = 1; k < kernel_size_; ++k) {
+                    float v = ip[b * channels * length + c * length + start + k];
+                    if (v > max_val) max_val = v;
+                }
+                rp[b * channels * out_length + c * out_length + ol] = max_val;
+            }
+        }
+    }
+    return result;
+}
+
+// AvgPool1d
+AvgPool1d::AvgPool1d(size_t kernel_size, size_t stride)
+    : kernel_size_(kernel_size), stride_(stride == 0 ? kernel_size : stride) {}
+
+Tensor AvgPool1d::forward(Tensor& input) {
+    // Input: [batch, channels, length]
+    if (input.ndim() != 3) {
+        throw std::invalid_argument("AvgPool1d expects 3D input [batch, channels, length]");
+    }
+    size_t batch = input.dim(0);
+    size_t channels = input.dim(1);
+    size_t length = input.dim(2);
+    size_t out_length = (length - kernel_size_) / stride_ + 1;
+
+    Tensor result(Shape({batch, channels, out_length}));
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+
+    for (size_t b = 0; b < batch; ++b) {
+        for (size_t c = 0; c < channels; ++c) {
+            for (size_t ol = 0; ol < out_length; ++ol) {
+                size_t start = ol * stride_;
+                float sum = 0.0f;
+                for (size_t k = 0; k < kernel_size_; ++k) {
+                    sum += ip[b * channels * length + c * length + start + k];
+                }
+                rp[b * channels * out_length + c * out_length + ol] =
+                    sum / static_cast<float>(kernel_size_);
+            }
+        }
+    }
+    return result;
+}
+
+// RMSNorm
+RMSNorm::RMSNorm(size_t size, float eps)
+    : eps_(eps), size_(size) {
+    weight = Tensor::ones({size});
+    weight.set_requires_grad(true);
+}
+
+Tensor RMSNorm::forward(Tensor& input) {
+    // x * weight / sqrt(mean(x^2) + eps)
+    // Normalize over the last dimension
+    size_t feat = size_;
+    size_t num_rows = input.numel() / feat;
+
+    Tensor result(input.shape());
+    const float* ip = input.data_ptr();
+    float* rp = result.data_ptr();
+    const float* wp = weight.data_ptr();
+
+    for (size_t r = 0; r < num_rows; ++r) {
+        const float* row = ip + r * feat;
+        float* out_row = rp + r * feat;
+
+        // Compute mean of squares
+        float ms = 0.0f;
+        for (size_t j = 0; j < feat; ++j) {
+            ms += row[j] * row[j];
+        }
+        ms /= static_cast<float>(feat);
+
+        float inv_rms = 1.0f / std::sqrt(ms + eps_);
+
+        for (size_t j = 0; j < feat; ++j) {
+            out_row[j] = row[j] * wp[j] * inv_rms;
+        }
+    }
+    return result;
+}
+
+std::vector<Tensor*> RMSNorm::parameters() {
+    return {&weight};
+}
+
 } // namespace nn
 } // namespace tf
