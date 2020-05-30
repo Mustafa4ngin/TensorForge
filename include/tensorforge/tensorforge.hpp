@@ -16,3 +16,4 @@
 #include "tensorforge/random.hpp"
 #include "tensorforge/serialize.hpp"
 #include "tensorforge/memory_pool.hpp"
+#include "tensorforge/tensor_ops.hpp"
