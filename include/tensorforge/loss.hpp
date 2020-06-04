@@ -29,5 +29,15 @@ float cosine_similarity(const Tensor& a, const Tensor& b);
 // Smooth L1 loss (equivalent to Huber with delta=1)
 Tensor smooth_l1_loss(const Tensor& pred, const Tensor& target);
 
+// KL Divergence: sum(target * log(target / pred))
+Tensor kl_divergence(const Tensor& pred_log_probs, const Tensor& target_probs);
+
+// Focal Loss: -alpha * (1-p)^gamma * log(p) for hard examples
+Tensor focal_loss(const Tensor& pred, const Tensor& target, float alpha = 0.25f, float gamma_param = 2.0f);
+
+// Label smoothing cross entropy
+Tensor label_smooth_cross_entropy(const Tensor& logits, const Tensor& targets,
+                                   float smoothing = 0.1f);
+
 } // namespace loss
 } // namespace tf

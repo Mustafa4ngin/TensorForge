@@ -129,5 +129,88 @@ Tensor smooth_l1_loss(const Tensor& pred, const Tensor& target) {
     return huber_loss(pred, target, 1.0f);
 }
 
+Tensor kl_divergence(const Tensor& pred_log_probs, const Tensor& target_probs) {
+    if (pred_log_probs.shape() != target_probs.shape()) {
+        throw std::invalid_argument("KL divergence: shape mismatch");
+    }
+    Tensor result(pred_log_probs.shape());
+    const float* pp = pred_log_probs.data_ptr();
+    const float* tp = target_probs.data_ptr();
+    float* rp = result.data_ptr();
+    const float eps = 1e-7f;
+
+    for (size_t i = 0; i < pred_log_probs.numel(); ++i) {
+        if (tp[i] > eps) {
+            // KL(P||Q) = P * (log(P) - log(Q)), where log(Q) = pred_log_probs
+            rp[i] = tp[i] * (std::log(tp[i]) - pp[i]);
+        } else {
+            rp[i] = 0.0f;
+        }
+    }
+
+    return tf::mean(result);
+}
+
+Tensor focal_loss(const Tensor& pred, const Tensor& target, float alpha, float gamma_param) {
+    if (pred.shape() != target.shape()) {
+        throw std::invalid_argument("Focal loss: shape mismatch");
+    }
+    Tensor result(pred.shape());
+    const float* pp = pred.data_ptr();
+    const float* tp = target.data_ptr();
+    float* rp = result.data_ptr();
+    const float eps = 1e-7f;
+
+    for (size_t i = 0; i < pred.numel(); ++i) {
+        float p = std::max(eps, std::min(1.0f - eps, pp[i]));
+        // p_t = probability of the true class
+        float p_t = tp[i] * p + (1.0f - tp[i]) * (1.0f - p);
+        // alpha_t for class balancing
+        float alpha_t = tp[i] * alpha + (1.0f - tp[i]) * (1.0f - alpha);
+        rp[i] = -alpha_t * std::pow(1.0f - p_t, gamma_param) * std::log(p_t);
+    }
+
+    return tf::mean(result);
+}
+
+Tensor label_smooth_cross_entropy(const Tensor& logits, const Tensor& targets,
+                                   float smoothing) {
+    if (logits.ndim() != 2) {
+        throw std::invalid_argument("label_smooth_cross_entropy: logits must be [batch, classes]");
+    }
+    if (targets.ndim() != 1) {
+        throw std::invalid_argument("label_smooth_cross_entropy: targets must be 1D");
+    }
+    size_t batch = logits.dim(0);
+    size_t classes = logits.dim(1);
+    if (targets.dim(0) != batch) {
+        throw std::invalid_argument("label_smooth_cross_entropy: batch size mismatch");
+    }
+
+    // Compute log-softmax
+    Tensor lsm = nn::log_softmax(logits);
+    const float* lp = lsm.data_ptr();
+    const float* tp = targets.data_ptr();
+
+    float total_loss = 0.0f;
+    for (size_t i = 0; i < batch; ++i) {
+        int cls = static_cast<int>(tp[i]);
+        if (cls < 0 || cls >= static_cast<int>(classes)) {
+            throw std::out_of_range("label_smooth_cross_entropy: target index out of range");
+        }
+        // NLL for the true class
+        float nll = -lp[i * classes + cls];
+        // Smooth loss: negative mean of all log-softmax values
+        float smooth_loss = 0.0f;
+        for (size_t j = 0; j < classes; ++j) {
+            smooth_loss -= lp[i * classes + j];
+        }
+        total_loss += (1.0f - smoothing) * nll +
+                      smoothing * smooth_loss / static_cast<float>(classes);
+    }
+
+    return Tensor::scalar(total_loss / static_cast<float>(batch));
+}
+
 } // namespace loss
 } // namespace tf
