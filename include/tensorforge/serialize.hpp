@@ -24,6 +24,13 @@ void save_tensors(const std::map<std::string, Tensor>& tensors,
                   const std::string& path);
 std::map<std::string, Tensor> load_tensors(const std::string& path);
 
+// Save Sequential model's parameters to file
+void save_model(const std::map<std::string, Tensor>& state_dict, const std::string& path);
+std::map<std::string, Tensor> load_model(const std::string& path);
+
+// Convenience: create state dict from parameter list with auto-naming
+std::map<std::string, Tensor> make_state_dict(const std::vector<Tensor*>& params);
+
 // CSV export for debugging
 void to_csv(const Tensor& tensor, const std::string& path);
 

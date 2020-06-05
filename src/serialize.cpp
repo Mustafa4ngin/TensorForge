@@ -177,6 +177,22 @@ std::map<std::string, Tensor> load_tensors(const std::string& path) {
     return result;
 }
 
+void save_model(const std::map<std::string, Tensor>& state_dict, const std::string& path) {
+    save_tensors(state_dict, path);
+}
+
+std::map<std::string, Tensor> load_model(const std::string& path) {
+    return load_tensors(path);
+}
+
+std::map<std::string, Tensor> make_state_dict(const std::vector<Tensor*>& params) {
+    std::map<std::string, Tensor> dict;
+    for (size_t i = 0; i < params.size(); ++i) {
+        dict["param_" + std::to_string(i)] = *params[i];
+    }
+    return dict;
+}
+
 void to_csv(const Tensor& tensor, const std::string& path) {
     std::ofstream out(path);
     if (!out) throw std::runtime_error("Cannot open CSV file: " + path);
