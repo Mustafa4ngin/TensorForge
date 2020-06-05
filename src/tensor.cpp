@@ -392,6 +392,64 @@ void Tensor::copy_from(const Tensor& other) {
     std::memcpy(data_ptr(), other.data_ptr(), numel() * sizeof(float));
 }
 
+// In-place arithmetic operators (tensor)
+Tensor& Tensor::operator+=(const Tensor& other) {
+    if (shape_ != other.shape_) throw std::invalid_argument("operator+=: shape mismatch");
+    float* p = data_ptr();
+    const float* q = other.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] += q[i];
+    return *this;
+}
+
+Tensor& Tensor::operator-=(const Tensor& other) {
+    if (shape_ != other.shape_) throw std::invalid_argument("operator-=: shape mismatch");
+    float* p = data_ptr();
+    const float* q = other.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] -= q[i];
+    return *this;
+}
+
+Tensor& Tensor::operator*=(const Tensor& other) {
+    if (shape_ != other.shape_) throw std::invalid_argument("operator*=: shape mismatch");
+    float* p = data_ptr();
+    const float* q = other.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] *= q[i];
+    return *this;
+}
+
+Tensor& Tensor::operator/=(const Tensor& other) {
+    if (shape_ != other.shape_) throw std::invalid_argument("operator/=: shape mismatch");
+    float* p = data_ptr();
+    const float* q = other.data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] /= q[i];
+    return *this;
+}
+
+// In-place arithmetic operators (scalar)
+Tensor& Tensor::operator+=(float scalar) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] += scalar;
+    return *this;
+}
+
+Tensor& Tensor::operator-=(float scalar) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] -= scalar;
+    return *this;
+}
+
+Tensor& Tensor::operator*=(float scalar) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] *= scalar;
+    return *this;
+}
+
+Tensor& Tensor::operator/=(float scalar) {
+    float* p = data_ptr();
+    for (size_t i = 0; i < numel(); ++i) p[i] /= scalar;
+    return *this;
+}
+
 bool Tensor::allclose(const Tensor& other, float rtol, float atol) const {
     if (shape_ != other.shape_) return false;
     const float* a = data_ptr();

@@ -82,6 +82,16 @@ public:
     void clamp_(float min_val, float max_val);
     void copy_from(const Tensor& other);
 
+    // In-place arithmetic operators
+    Tensor& operator+=(const Tensor& other);
+    Tensor& operator-=(const Tensor& other);
+    Tensor& operator*=(const Tensor& other);
+    Tensor& operator/=(const Tensor& other);
+    Tensor& operator+=(float scalar);
+    Tensor& operator-=(float scalar);
+    Tensor& operator*=(float scalar);
+    Tensor& operator/=(float scalar);
+
     // Comparison
     bool allclose(const Tensor& other, float rtol = 1e-5f, float atol = 1e-8f) const;
 
