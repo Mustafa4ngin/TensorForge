@@ -27,3 +27,7 @@ foreach(TEST_SRC ${TEST_SOURCES})
     target_link_libraries(${TEST_NAME} PRIVATE tensorforge)
     add_test(NAME ${TEST_NAME} COMMAND ${TEST_NAME})
 endforeach()
+
+# Benchmark executable (not a test)
+add_executable(benchmark tests/benchmark.cpp)
+target_link_libraries(benchmark PRIVATE tensorforge)
