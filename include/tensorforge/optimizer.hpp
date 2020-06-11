@@ -58,6 +58,27 @@ private:
     std::vector<Tensor> v_;  // second moment
 };
 
+// AdamW: Adam with decoupled weight decay (Loshchilov & Hutter, 2019)
+class AdamW : public Optimizer {
+public:
+    AdamW(std::vector<Tensor*> params, float lr = 1e-3f,
+          float beta1 = 0.9f, float beta2 = 0.999f,
+          float eps = 1e-8f, float weight_decay = 0.01f);
+    void step() override;
+
+    float lr() const override { return lr_; }
+    void set_lr(float lr) override { lr_ = lr; }
+    int step_count() const { return t_; }
+
+private:
+    float lr_, beta1_, beta2_, eps_, weight_decay_;
+    int t_ = 0;
+    float beta1_power_ = 1.0f;
+    float beta2_power_ = 1.0f;
+    std::vector<Tensor> m_;
+    std::vector<Tensor> v_;
+};
+
 // Learning rate scheduler
 class StepLR {
 public:
