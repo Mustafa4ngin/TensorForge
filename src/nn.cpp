@@ -4,6 +4,7 @@
 #include "tensorforge/linalg.hpp"
 #include "tensorforge/reduce.hpp"
 #include "tensorforge/random.hpp"
+#include "tensorforge/broadcast.hpp"
 #include <cmath>
 #include <algorithm>
 
@@ -639,6 +640,180 @@ Tensor RMSNorm::forward(Tensor& input) {
 
 std::vector<Tensor*> RMSNorm::parameters() {
     return {&weight};
+}
+
+// GRUCell
+GRUCell::GRUCell(size_t input_size, size_t hidden_size)
+    : input_size_(input_size), hidden_size_(hidden_size) {
+    // Initialize weights with xavier_uniform
+    W_ir = xavier_uniform(input_size, hidden_size, {hidden_size, input_size});
+    W_iz = xavier_uniform(input_size, hidden_size, {hidden_size, input_size});
+    W_in = xavier_uniform(input_size, hidden_size, {hidden_size, input_size});
+    W_hr = xavier_uniform(hidden_size, hidden_size, {hidden_size, hidden_size});
+    W_hz = xavier_uniform(hidden_size, hidden_size, {hidden_size, hidden_size});
+    W_hn = xavier_uniform(hidden_size, hidden_size, {hidden_size, hidden_size});
+
+    W_ir.set_requires_grad(true); W_iz.set_requires_grad(true); W_in.set_requires_grad(true);
+    W_hr.set_requires_grad(true); W_hz.set_requires_grad(true); W_hn.set_requires_grad(true);
+
+    // Initialize biases with zeros
+    b_ir = Tensor::zeros({hidden_size}); b_ir.set_requires_grad(true);
+    b_iz = Tensor::zeros({hidden_size}); b_iz.set_requires_grad(true);
+    b_in = Tensor::zeros({hidden_size}); b_in.set_requires_grad(true);
+    b_hr = Tensor::zeros({hidden_size}); b_hr.set_requires_grad(true);
+    b_hz = Tensor::zeros({hidden_size}); b_hz.set_requires_grad(true);
+    b_hn = Tensor::zeros({hidden_size}); b_hn.set_requires_grad(true);
+}
+
+Tensor GRUCell::forward(Tensor& input) {
+    // Use stored hidden state, initialize to zeros if not set
+    if (hidden_state_.ndim() != 2) {
+        size_t batch = input.dim(0);
+        hidden_state_ = Tensor::zeros({batch, hidden_size_});
+    }
+    hidden_state_ = forward(input, hidden_state_);
+    return hidden_state_;
+}
+
+Tensor GRUCell::forward(Tensor& input, Tensor& hidden) {
+    // input: [batch, input_size], hidden: [batch, hidden_size]
+    // r = sigmoid(input @ W_ir^T + b_ir + hidden @ W_hr^T + b_hr)
+    // z = sigmoid(input @ W_iz^T + b_iz + hidden @ W_hz^T + b_hz)
+    // n = tanh(input @ W_in^T + b_in + r * (hidden @ W_hn^T + b_hn))
+    // h' = (1 - z) * n + z * hidden
+
+    // Reset gate
+    Tensor r_gate = broadcast_add(matmul_nt(input, W_ir), b_ir);
+    r_gate = r_gate + broadcast_add(matmul_nt(hidden, W_hr), b_hr);
+    Tensor r = tf::sigmoid(r_gate);
+
+    // Update gate
+    Tensor z_gate = broadcast_add(matmul_nt(input, W_iz), b_iz);
+    z_gate = z_gate + broadcast_add(matmul_nt(hidden, W_hz), b_hz);
+    Tensor z = tf::sigmoid(z_gate);
+
+    // New gate
+    Tensor n_input = broadcast_add(matmul_nt(input, W_in), b_in);
+    Tensor n_hidden = broadcast_add(matmul_nt(hidden, W_hn), b_hn);
+    Tensor n_gate = n_input + r * n_hidden;
+    Tensor n = tf::tanh(n_gate);
+
+    // h' = (1 - z) * n + z * hidden
+    Tensor one_minus_z = tf::sub(1.0f, z);
+    Tensor h_new = one_minus_z * n + z * hidden;
+
+    return h_new;
+}
+
+void GRUCell::reset_hidden() {
+    hidden_state_ = Tensor();
+}
+
+std::vector<Tensor*> GRUCell::parameters() {
+    return {&W_ir, &W_iz, &W_in, &W_hr, &W_hz, &W_hn,
+            &b_ir, &b_iz, &b_in, &b_hr, &b_hz, &b_hn};
+}
+
+// MultiHeadAttention
+MultiHeadAttention::MultiHeadAttention(size_t embed_dim, size_t num_heads)
+    : W_q(embed_dim, embed_dim), W_k(embed_dim, embed_dim),
+      W_v(embed_dim, embed_dim), W_o(embed_dim, embed_dim),
+      embed_dim_(embed_dim), num_heads_(num_heads),
+      head_dim_(embed_dim / num_heads) {
+    if (embed_dim % num_heads != 0) {
+        throw std::invalid_argument("embed_dim must be divisible by num_heads");
+    }
+}
+
+Tensor MultiHeadAttention::forward(Tensor& input) {
+    return forward(input, input, input);
+}
+
+Tensor MultiHeadAttention::forward(Tensor& query, Tensor& key, Tensor& value) {
+    // query: [batch, seq_q, embed_dim]
+    // key:   [batch, seq_k, embed_dim]
+    // value: [batch, seq_k, embed_dim]
+    size_t batch = query.dim(0);
+    size_t seq_q = query.dim(1);
+    size_t seq_k = key.dim(1);
+
+    // Reshape to 2D for linear projections
+    Tensor q_2d = query.reshape({batch * seq_q, embed_dim_});
+    Tensor k_2d = key.reshape({batch * seq_k, embed_dim_});
+    Tensor v_2d = value.reshape({batch * seq_k, embed_dim_});
+
+    // Project Q, K, V through linear layers
+    Tensor Q = W_q.forward(q_2d); // [batch*seq_q, embed_dim]
+    Tensor K = W_k.forward(k_2d); // [batch*seq_k, embed_dim]
+    Tensor V = W_v.forward(v_2d); // [batch*seq_k, embed_dim]
+
+    // Output accumulator: [batch, seq_q, embed_dim]
+    Tensor output = Tensor::zeros({batch, seq_q, embed_dim_});
+    float* out_ptr = output.data_ptr();
+    const float* q_ptr = Q.data_ptr();
+    const float* k_ptr = K.data_ptr();
+    const float* v_ptr = V.data_ptr();
+    float scale = 1.0f / std::sqrt(static_cast<float>(head_dim_));
+
+    // Process each batch and head
+    for (size_t b = 0; b < batch; ++b) {
+        for (size_t h = 0; h < num_heads_; ++h) {
+            // Extract Q_h [seq_q, head_dim], K_h [seq_k, head_dim], V_h [seq_k, head_dim]
+            Tensor Q_h(Shape({seq_q, head_dim_}));
+            Tensor K_h(Shape({seq_k, head_dim_}));
+            Tensor V_h(Shape({seq_k, head_dim_}));
+            float* qh = Q_h.data_ptr();
+            float* kh = K_h.data_ptr();
+            float* vh = V_h.data_ptr();
+
+            for (size_t s = 0; s < seq_q; ++s) {
+                for (size_t d = 0; d < head_dim_; ++d) {
+                    qh[s * head_dim_ + d] = q_ptr[(b * seq_q + s) * embed_dim_ + h * head_dim_ + d];
+                }
+            }
+            for (size_t s = 0; s < seq_k; ++s) {
+                for (size_t d = 0; d < head_dim_; ++d) {
+                    kh[s * head_dim_ + d] = k_ptr[(b * seq_k + s) * embed_dim_ + h * head_dim_ + d];
+                    vh[s * head_dim_ + d] = v_ptr[(b * seq_k + s) * embed_dim_ + h * head_dim_ + d];
+                }
+            }
+
+            // scores = Q_h @ K_h^T / sqrt(head_dim)  -> [seq_q, seq_k]
+            Tensor scores = tf::mul(matmul_nt(Q_h, K_h), scale);
+
+            // attn_weights = softmax(scores) along last dim
+            Tensor attn_weights = softmax(scores);
+
+            // head_output = attn_weights @ V_h  -> [seq_q, head_dim]
+            Tensor head_output = matmul(attn_weights, V_h);
+
+            // Write head output into the output tensor
+            const float* ho = head_output.data_ptr();
+            for (size_t s = 0; s < seq_q; ++s) {
+                for (size_t d = 0; d < head_dim_; ++d) {
+                    out_ptr[(b * seq_q + s) * embed_dim_ + h * head_dim_ + d] = ho[s * head_dim_ + d];
+                }
+            }
+        }
+    }
+
+    // Final output projection
+    Tensor out_2d = output.reshape({batch * seq_q, embed_dim_});
+    Tensor projected = W_o.forward(out_2d);
+    return projected.reshape({batch, seq_q, embed_dim_});
+}
+
+std::vector<Tensor*> MultiHeadAttention::parameters() {
+    std::vector<Tensor*> params;
+    auto q_params = W_q.parameters();
+    auto k_params = W_k.parameters();
+    auto v_params = W_v.parameters();
+    auto o_params = W_o.parameters();
+    params.insert(params.end(), q_params.begin(), q_params.end());
+    params.insert(params.end(), k_params.begin(), k_params.end());
+    params.insert(params.end(), v_params.begin(), v_params.end());
+    params.insert(params.end(), o_params.begin(), o_params.end());
+    return params;
 }
 
 } // namespace nn

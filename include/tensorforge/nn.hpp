@@ -226,5 +226,41 @@ public:
     size_t size_;
 };
 
+// GRU Cell: single time step
+class GRUCell : public Module {
+public:
+    GRUCell(size_t input_size, size_t hidden_size);
+    // input: [batch, input_size], hidden: [batch, hidden_size]
+    // returns new hidden state [batch, hidden_size]
+    Tensor forward(Tensor& input) override; // uses internal hidden state
+    Tensor forward(Tensor& input, Tensor& hidden);
+    void reset_hidden();
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "GRUCell"; }
+
+    Tensor W_ir, W_iz, W_in; // input weights [hidden, input]
+    Tensor W_hr, W_hz, W_hn; // hidden weights [hidden, hidden]
+    Tensor b_ir, b_iz, b_in; // input biases [hidden]
+    Tensor b_hr, b_hz, b_hn; // hidden biases [hidden]
+    size_t input_size_, hidden_size_;
+private:
+    Tensor hidden_state_;
+};
+
+// Scaled Dot-Product Multi-Head Attention
+class MultiHeadAttention : public Module {
+public:
+    MultiHeadAttention(size_t embed_dim, size_t num_heads);
+    // query, key, value: [batch, seq_len, embed_dim]
+    // returns [batch, seq_len, embed_dim]
+    Tensor forward(Tensor& input) override; // self-attention
+    Tensor forward(Tensor& query, Tensor& key, Tensor& value);
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "MultiHeadAttention"; }
+
+    Linear W_q, W_k, W_v, W_o;
+    size_t embed_dim_, num_heads_, head_dim_;
+};
+
 } // namespace nn
 } // namespace tf
