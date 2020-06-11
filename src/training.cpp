@@ -133,6 +133,99 @@ float ReduceOnPlateau::current_lr() const {
     return optimizer_.lr();
 }
 
+// ==================== OneCycleLR ====================
+
+OneCycleLR::OneCycleLR(optim::Optimizer& optimizer, float max_lr, int total_steps,
+                       float pct_start, float div_factor, float final_div_factor)
+    : optimizer_(optimizer), max_lr_(max_lr), total_steps_(total_steps),
+      pct_start_(pct_start) {
+    initial_lr_ = max_lr_ / div_factor;
+    min_lr_ = initial_lr_ / final_div_factor;
+    optimizer_.set_lr(initial_lr_);
+}
+
+void OneCycleLR::step() {
+    if (step_ >= total_steps_) return;
+    step_++;
+
+    int warmup_steps = static_cast<int>(static_cast<float>(total_steps_) * pct_start_);
+    float lr;
+
+    if (step_ <= warmup_steps) {
+        // Linear warmup from initial_lr to max_lr
+        float progress = static_cast<float>(step_) / static_cast<float>(warmup_steps);
+        lr = initial_lr_ + (max_lr_ - initial_lr_) * progress;
+    } else {
+        // Cosine decay from max_lr to min_lr
+        int decay_steps = total_steps_ - warmup_steps;
+        float progress = static_cast<float>(step_ - warmup_steps) / static_cast<float>(decay_steps);
+        lr = min_lr_ + (max_lr_ - min_lr_) * 0.5f *
+             (1.0f + std::cos(static_cast<float>(M_PI) * progress));
+    }
+
+    optimizer_.set_lr(lr);
+}
+
+float OneCycleLR::current_lr() const {
+    return optimizer_.lr();
+}
+
+// ==================== CyclicLR ====================
+
+CyclicLR::CyclicLR(optim::Optimizer& optimizer, float base_lr, float max_lr,
+                   int step_size_up, int step_size_down)
+    : optimizer_(optimizer), base_lr_(base_lr), max_lr_(max_lr),
+      step_size_up_(step_size_up) {
+    step_size_down_ = (step_size_down < 0) ? step_size_up : step_size_down;
+    optimizer_.set_lr(base_lr_);
+}
+
+void CyclicLR::step() {
+    step_++;
+
+    int cycle_length = step_size_up_ + step_size_down_;
+    int cycle_pos = step_ % cycle_length;
+
+    float lr;
+    if (cycle_pos <= step_size_up_) {
+        // Ascending phase
+        float progress = static_cast<float>(cycle_pos) / static_cast<float>(step_size_up_);
+        lr = base_lr_ + (max_lr_ - base_lr_) * progress;
+    } else {
+        // Descending phase
+        int desc_pos = cycle_pos - step_size_up_;
+        float progress = static_cast<float>(desc_pos) / static_cast<float>(step_size_down_);
+        lr = max_lr_ - (max_lr_ - base_lr_) * progress;
+    }
+
+    optimizer_.set_lr(lr);
+}
+
+float CyclicLR::current_lr() const {
+    return optimizer_.lr();
+}
+
+// ==================== PolynomialLR ====================
+
+PolynomialLR::PolynomialLR(optim::Optimizer& optimizer, int total_iters,
+                           float power, float end_lr)
+    : optimizer_(optimizer), total_iters_(total_iters), power_(power), end_lr_(end_lr) {
+    base_lr_ = optimizer_.lr();
+}
+
+void PolynomialLR::step() {
+    if (step_ >= total_iters_) return;
+    step_++;
+
+    float progress = static_cast<float>(step_) / static_cast<float>(total_iters_);
+    float lr = (base_lr_ - end_lr_) * std::pow(1.0f - progress, power_) + end_lr_;
+    optimizer_.set_lr(lr);
+}
+
+float PolynomialLR::current_lr() const {
+    return optimizer_.lr();
+}
+
 // ==================== Metrics ====================
 
 namespace metrics {
