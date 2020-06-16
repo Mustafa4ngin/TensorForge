@@ -15,6 +15,7 @@
 #include "tensorforge/loss.hpp"
 #include "tensorforge/training.hpp"
 #include "tensorforge/random.hpp"
+#include "tensorforge/dataloader.hpp"
 #include "tensorforge/serialize.hpp"
 #include "tensorforge/debug.hpp"
 #include "tensorforge/memory_pool.hpp"
