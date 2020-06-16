@@ -55,6 +55,11 @@ public:
     Tensor squeeze() const;
     Tensor unsqueeze(int axis) const;
 
+    // Type conversion
+    Tensor to_dtype(DType target_dtype) const;
+    Tensor to_float32() const;
+    Tensor to_float64() const;
+
     // Copy
     Tensor clone() const;
     Tensor contiguous() const;

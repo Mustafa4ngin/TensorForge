@@ -205,6 +205,24 @@ Tensor Tensor::unsqueeze(int axis) const {
     return t;
 }
 
+Tensor Tensor::to_dtype(DType target_dtype) const {
+    if (target_dtype == dtype_) return clone();
+    Tensor result;
+    result.storage_ = storage_.clone();
+    result.shape_ = shape_;
+    result.dtype_ = target_dtype;
+    result.requires_grad_ = requires_grad_;
+    return result;
+}
+
+Tensor Tensor::to_float32() const {
+    return to_dtype(DType::Float32);
+}
+
+Tensor Tensor::to_float64() const {
+    return to_dtype(DType::Float64);
+}
+
 Tensor Tensor::clone() const {
     Tensor t;
     t.storage_ = storage_.clone();
