@@ -1,4 +1,5 @@
 #include "tensorforge/tensor.hpp"
+#include "tensorforge/random.hpp"
 #include <cmath>
 #include <cstring>
 #include <sstream>
@@ -7,6 +8,7 @@
 #include <queue>
 #include <unordered_set>
 #include <cassert>
+#include <random>
 
 namespace tf {
 
@@ -106,6 +108,53 @@ Tensor Tensor::zeros_like(const Tensor& other) {
 
 Tensor Tensor::ones_like(const Tensor& other) {
     return Tensor::ones(other.shape_, other.dtype_);
+}
+
+Tensor Tensor::rand_like(const Tensor& other) {
+    Tensor t(other.shape_, other.dtype_);
+    auto& eng = RandomEngine::instance();
+    float* p = t.data_ptr();
+    std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+    for (size_t i = 0; i < t.numel(); ++i) {
+        p[i] = dist(eng.generator());
+    }
+    return t;
+}
+
+Tensor Tensor::randn_like(const Tensor& other) {
+    Tensor t(other.shape_, other.dtype_);
+    auto& eng = RandomEngine::instance();
+    float* p = t.data_ptr();
+    std::normal_distribution<float> dist(0.0f, 1.0f);
+    for (size_t i = 0; i < t.numel(); ++i) {
+        p[i] = dist(eng.generator());
+    }
+    return t;
+}
+
+Tensor Tensor::empty(const Shape& shape, DType dtype) {
+    Tensor t;
+    t.storage_ = Storage(shape.numel(), dtype);
+    t.shape_ = shape;
+    t.dtype_ = dtype;
+    t.requires_grad_ = false;
+    // No zeroing — contents are uninitialized
+    return t;
+}
+
+Tensor Tensor::logspace(float start, float end, size_t steps, float base) {
+    Tensor t({steps});
+    float* p = t.data_ptr();
+    if (steps == 1) {
+        p[0] = std::pow(base, start);
+        return t;
+    }
+    float delta = (end - start) / static_cast<float>(steps - 1);
+    for (size_t i = 0; i < steps; ++i) {
+        float exponent = start + delta * static_cast<float>(i);
+        p[i] = std::pow(base, exponent);
+    }
+    return t;
 }
 
 const Shape& Tensor::shape() const { return shape_; }

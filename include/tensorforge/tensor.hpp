@@ -30,6 +30,10 @@ public:
     static Tensor like(const Tensor& other);
     static Tensor zeros_like(const Tensor& other);
     static Tensor ones_like(const Tensor& other);
+    static Tensor rand_like(const Tensor& other);
+    static Tensor randn_like(const Tensor& other);
+    static Tensor empty(const Shape& shape, DType dtype = DType::Float32);
+    static Tensor logspace(float start, float end, size_t steps, float base = 10.0f);
 
     // Properties
     const Shape& shape() const;
