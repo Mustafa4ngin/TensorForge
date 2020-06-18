@@ -23,3 +23,4 @@
 #include "tensorforge/stats.hpp"
 #include "tensorforge/functional.hpp"
 #include "tensorforge/init.hpp"
+#include "tensorforge/window.hpp"
