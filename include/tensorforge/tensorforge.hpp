@@ -25,3 +25,4 @@
 #include "tensorforge/init.hpp"
 #include "tensorforge/window.hpp"
 #include "tensorforge/distance.hpp"
+#include "tensorforge/interpolate.hpp"
