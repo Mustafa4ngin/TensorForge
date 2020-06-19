@@ -317,4 +317,52 @@ Tensor mish(const Tensor& a) {
     });
 }
 
+// Logical operations
+Tensor logical_and(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "logical_and");
+    return binary_op(a, b, [](float x, float y) {
+        return (x != 0.0f && y != 0.0f) ? 1.0f : 0.0f;
+    });
+}
+
+Tensor logical_or(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "logical_or");
+    return binary_op(a, b, [](float x, float y) {
+        return (x != 0.0f || y != 0.0f) ? 1.0f : 0.0f;
+    });
+}
+
+Tensor logical_not(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return x == 0.0f ? 1.0f : 0.0f;
+    });
+}
+
+Tensor logical_xor(const Tensor& a, const Tensor& b) {
+    check_same_shape(a, b, "logical_xor");
+    return binary_op(a, b, [](float x, float y) {
+        bool bx = x != 0.0f;
+        bool by = y != 0.0f;
+        return (bx != by) ? 1.0f : 0.0f;
+    });
+}
+
+Tensor isnan(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return std::isnan(x) ? 1.0f : 0.0f;
+    });
+}
+
+Tensor isinf(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return std::isinf(x) ? 1.0f : 0.0f;
+    });
+}
+
+Tensor isfinite(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        return std::isfinite(x) ? 1.0f : 0.0f;
+    });
+}
+
 } // namespace tf

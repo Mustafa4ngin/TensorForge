@@ -82,4 +82,13 @@ Tensor silu(const Tensor& a);
 // Mish: x * tanh(softplus(x))
 Tensor mish(const Tensor& a);
 
+// Logical operations
+Tensor logical_and(const Tensor& a, const Tensor& b);
+Tensor logical_or(const Tensor& a, const Tensor& b);
+Tensor logical_not(const Tensor& a);
+Tensor logical_xor(const Tensor& a, const Tensor& b);
+Tensor isnan(const Tensor& a);
+Tensor isinf(const Tensor& a);
+Tensor isfinite(const Tensor& a);
+
 } // namespace tf
