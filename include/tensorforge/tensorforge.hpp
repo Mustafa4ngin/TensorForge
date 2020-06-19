@@ -24,3 +24,4 @@
 #include "tensorforge/functional.hpp"
 #include "tensorforge/init.hpp"
 #include "tensorforge/window.hpp"
+#include "tensorforge/distance.hpp"
