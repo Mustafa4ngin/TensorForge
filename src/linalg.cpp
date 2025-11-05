@@ -1265,3 +1265,4 @@ float matrix_condition(const Tensor& a) {
 }
 
 } // namespace tf
+// note: clarify Householder reflector sign choice for stability (spread 1)
