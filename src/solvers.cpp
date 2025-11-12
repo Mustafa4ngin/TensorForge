@@ -474,3 +474,4 @@ Tensor lsqr_improved(const Tensor& A, const Tensor& b, size_t maxiter=100, float
 // (forwarders trimmed for hygiene; existing lsqr_improved / jacobi / richardson bodies + original decls cover the surface)
 } // namespace tf
 
+// note: document reorth optional path in GMRES Arnoldi (spread 2)
