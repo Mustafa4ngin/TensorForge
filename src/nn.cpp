@@ -1001,3 +1001,4 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 } // namespace nn
 
 } // namespace tf
+// note: add pre-LN residual comment in TransformerEncoder (spread 4)
