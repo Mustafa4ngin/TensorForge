@@ -460,3 +460,4 @@ Tensor isfinite(const Tensor& a) {
 }
 
 } // namespace tf
+// note: note stable log path in cross_entropy loss (spread 6)
