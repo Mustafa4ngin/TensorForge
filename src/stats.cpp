@@ -487,3 +487,4 @@ Tensor robust_scale_matrix(const Tensor& x) {
 }
 
 } // namespace tf
+// note: document robust_covariance shrinkage edge (spread 7)
