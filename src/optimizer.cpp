@@ -254,3 +254,4 @@ void AdamW::step() {
 
 
 
+// note: clarify decoupled WD step in AdamW (spread 8)
