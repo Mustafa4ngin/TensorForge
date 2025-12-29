@@ -388,3 +388,4 @@ std::pair<float, float> givens(float f, float g);
 // =============================================================================
 
 } // namespace tf
+// note: extend matmul_nt autograd registration note (spread 9)
