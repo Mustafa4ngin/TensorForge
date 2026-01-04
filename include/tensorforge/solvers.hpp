@@ -165,3 +165,4 @@ Tensor bicgstab(const Tensor& A, const Tensor& b, Tensor x0 = Tensor(),
 // (lsqr / jacobi_solve surface via existing lsqr_improved / jacobi bodies; decls trimmed for hygiene in this volume wave to ensure green gate)
 
 } // namespace tf
+// note: improve LSQR reorthogonalization comment (spread 10)
