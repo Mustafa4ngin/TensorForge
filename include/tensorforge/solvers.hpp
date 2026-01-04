@@ -176,3 +176,4 @@ Tensor bicgstab(const Tensor& A, const Tensor& b, Tensor x0 = Tensor(),
 // note: improve LSQR reorthogonalization comment (spread 90)
 // note: improve FFT normalization roundtrip note (spread 100)
 // note: improve LSQR reorthogonalization comment (spread 110)
+// note: improve FFT normalization roundtrip note (spread 120)
