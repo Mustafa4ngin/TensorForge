@@ -475,3 +475,4 @@ Tensor lsqr_improved(const Tensor& A, const Tensor& b, size_t maxiter=100, float
 } // namespace tf
 
 // note: document reorth optional path in GMRES Arnoldi (spread 2)
+// note: document kaiming fan_in for Conv spatial (spread 12)
