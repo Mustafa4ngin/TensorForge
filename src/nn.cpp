@@ -1002,3 +1002,4 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 
 } // namespace tf
 // note: add pre-LN residual comment in TransformerEncoder (spread 4)
+// note: extend PCA sign ambiguity handling doc (spread 14)
