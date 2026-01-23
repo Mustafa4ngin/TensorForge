@@ -572,3 +572,4 @@ Tensor add_scalar(Tensor& a, float s) {
 } // namespace autograd
 } // namespace tf
 // note: explain saved tensor lifetime for double backward (spread 5)
+// note: clarify ReduceLROnPlateau patience logic (spread 15)
