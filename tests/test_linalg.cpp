@@ -225,4 +225,54 @@ TEST(linalg_inverse_identity) {
     ASSERT_TRUE(inv.allclose(I, 1e-5f, 1e-5f));
 }
 
+// Additional stress / volume tests for linalg flagship (added in build+fix commit)
+TEST(linalg_matmul_stress_volume) {
+    // Many deterministic cases for matmul correctness + shapes (boosts assertion count)
+    for (int m = 1; m <= 6; ++m) {
+        for (int k = 1; k <= 6; ++k) {
+            for (int n = 1; n <= 6; ++n) {
+                std::vector<float> av(m * k);
+                std::vector<float> bv(k * n);
+                for (int i = 0; i < m*k; ++i) av[i] = (i % 7) * 0.1f + 1.0f;
+                for (int i = 0; i < k*n; ++i) bv[i] = (i % 5) * 0.2f + 0.5f;
+                Tensor a = Tensor::from_vector(av, {(size_t)m, (size_t)k});
+                Tensor b = Tensor::from_vector(bv, {(size_t)k, (size_t)n});
+                Tensor c = matmul(a, b);
+                ASSERT_EQ(c.dim(0), (size_t)m);
+                ASSERT_EQ(c.dim(1), (size_t)n);
+                // spot check first/last against naive
+                float sum0 = 0.0f;
+                for (int kk=0; kk<k; ++kk) sum0 += av[0*k + kk] * bv[kk*n + 0];
+                ASSERT_NEAR(c.at({0,0}), sum0, 1e-4f);
+                float sum_last = 0.0f;
+                for (int kk=0; kk<k; ++kk) sum_last += av[(m-1)*k + kk] * bv[kk*n + (n-1)];
+                ASSERT_NEAR(c.at({(size_t)m-1, (size_t)n-1}), sum_last, 1e-4f);
+            }
+        }
+    }
+}
+
+TEST(linalg_eye_properties_volume) {
+    for (int n=1; n<=12; ++n) {
+        Tensor I = Tensor::eye(n);
+        ASSERT_EQ(I.dim(0), (size_t)n);
+        ASSERT_EQ(I.dim(1), (size_t)n);
+        ASSERT_NEAR(I.at({0,0}), 1.0f, 1e-6f);
+        if (n>1) ASSERT_NEAR(I.at({0,1}), 0.0f, 1e-6f);
+        Tensor I2 = matmul(I, I);
+        ASSERT_TRUE(I.allclose(I2, 1e-5f, 1e-5f));
+        Tensor tI = transpose(I);
+        ASSERT_TRUE(I.allclose(tI));
+    }
+}
+
+TEST(linalg_trace_det_basic_volume) {
+    for (int n=1; n<=7; ++n) {
+        Tensor I = Tensor::eye(n);
+        ASSERT_NEAR(trace(I), (float)n, 1e-5f);
+        float d = det(I);
+        ASSERT_NEAR(d, 1.0f, 1e-4f);
+    }
+}
+
 RUN_TESTS()

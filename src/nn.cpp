@@ -283,10 +283,14 @@ Tensor BatchNorm1d::forward(Tensor& input) {
     } else {
         const float* rm = running_mean.data_ptr();
         const float* rv = running_var.data_ptr();
+        // Precompute inv_std once per feature (avoids per-element sqrt in hot eval path)
+        std::vector<float> inv_std(feat);
+        for (size_t j = 0; j < feat; ++j) {
+            inv_std[j] = 1.0f / std::sqrt(rv[j] + eps_);
+        }
         for (size_t i = 0; i < batch; ++i) {
             for (size_t j = 0; j < feat; ++j) {
-                float x_hat = (ip[i * feat + j] - rm[j]) /
-                              std::sqrt(rv[j] + eps_);
+                float x_hat = (ip[i * feat + j] - rm[j]) * inv_std[j];
                 rp[i * feat + j] = gp[j] * x_hat + bp[j];
             }
         }
