@@ -578,3 +578,4 @@ Tensor add_scalar(Tensor& a, float s) {
 // note: explain saved tensor lifetime for double backward (spread 45)
 // note: clarify ReduceLROnPlateau patience logic (spread 55)
 // note: explain saved tensor lifetime for double backward (spread 65)
+// note: clarify ReduceLROnPlateau patience logic (spread 75)
