@@ -689,21 +689,21 @@ Tensor GRUCell::forward(Tensor& input, Tensor& hidden) {
     // Reset gate
     Tensor r_gate = broadcast_add(matmul_nt(input, W_ir), b_ir);
     r_gate = r_gate + broadcast_add(matmul_nt(hidden, W_hr), b_hr);
-    Tensor r = tf::sigmoid(r_gate);
+    Tensor r = ::tf::sigmoid(r_gate);
 
     // Update gate
     Tensor z_gate = broadcast_add(matmul_nt(input, W_iz), b_iz);
     z_gate = z_gate + broadcast_add(matmul_nt(hidden, W_hz), b_hz);
-    Tensor z = tf::sigmoid(z_gate);
+    Tensor z = ::tf::sigmoid(z_gate);
 
     // New gate
     Tensor n_input = broadcast_add(matmul_nt(input, W_in), b_in);
     Tensor n_hidden = broadcast_add(matmul_nt(hidden, W_hn), b_hn);
     Tensor n_gate = n_input + r * n_hidden;
-    Tensor n = tf::tanh(n_gate);
+    Tensor n = ::tf::tanh(n_gate);
 
     // h' = (1 - z) * n + z * hidden
-    Tensor one_minus_z = tf::sub(1.0f, z);
+    Tensor one_minus_z = ::tf::sub(1.0f, z);
     Tensor h_new = one_minus_z * n + z * hidden;
 
     return h_new;
@@ -783,7 +783,7 @@ Tensor MultiHeadAttention::forward(Tensor& query, Tensor& key, Tensor& value) {
             }
 
             // scores = Q_h @ K_h^T / sqrt(head_dim)  -> [seq_q, seq_k]
-            Tensor scores = tf::mul(matmul_nt(Q_h, K_h), scale);
+            Tensor scores = ::tf::mul(matmul_nt(Q_h, K_h), scale);
 
             // attn_weights = softmax(scores) along last dim
             Tensor attn_weights = softmax(scores);

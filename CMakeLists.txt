@@ -43,6 +43,8 @@ set(LIB_SOURCES
     src/shape.cpp
     src/stats.cpp
     src/storage.cpp
+    src/svd.cpp
+
     src/tensor.cpp
     src/tensor_ops.cpp
     src/training.cpp
@@ -87,6 +89,8 @@ set(TEST_SOURCES
     tests/test_shape.cpp
     tests/test_stats.cpp
     tests/test_storage.cpp
+    tests/test_svd.cpp
+
     tests/test_tensor.cpp
     tests/test_tensor_ops.cpp
     tests/test_training.cpp

@@ -8,6 +8,7 @@
 #include "tensorforge/ops.hpp"
 #include "tensorforge/reduce.hpp"
 #include "tensorforge/linalg.hpp"
+#include "tensorforge/svd.hpp"
 #include "tensorforge/broadcast.hpp"
 #include "tensorforge/autograd.hpp"
 #include "tensorforge/nn.hpp"

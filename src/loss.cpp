@@ -13,18 +13,18 @@ Tensor mse_loss(const Tensor& pred, const Tensor& target) {
     if (pred.shape() != target.shape()) {
         throw std::invalid_argument("MSE: shape mismatch");
     }
-    Tensor diff = tf::sub(pred, target);
-    Tensor sq = tf::square(diff);
-    return tf::mean(sq);
+    Tensor diff = ::tf::sub(pred, target);
+    Tensor sq = ::tf::square(diff);
+    return ::tf::mean(sq);
 }
 
 Tensor mae_loss(const Tensor& pred, const Tensor& target) {
     if (pred.shape() != target.shape()) {
         throw std::invalid_argument("MAE: shape mismatch");
     }
-    Tensor diff = tf::sub(pred, target);
-    Tensor a = tf::abs(diff);
-    return tf::mean(a);
+    Tensor diff = ::tf::sub(pred, target);
+    Tensor a = ::tf::abs(diff);
+    return ::tf::mean(a);
 }
 
 Tensor huber_loss(const Tensor& pred, const Tensor& target, float delta) {
@@ -45,7 +45,7 @@ Tensor huber_loss(const Tensor& pred, const Tensor& target, float delta) {
             rp[i] = delta * (abs_diff - 0.5f * delta);
         }
     }
-    return tf::mean(result);
+    return ::tf::mean(result);
 }
 
 Tensor binary_cross_entropy(const Tensor& pred, const Tensor& target) {
@@ -62,7 +62,7 @@ Tensor binary_cross_entropy(const Tensor& pred, const Tensor& target) {
         float p = std::max(eps, std::min(1.0f - eps, pp[i]));
         rp[i] = -(tp[i] * std::log(p) + (1.0f - tp[i]) * std::log(1.0f - p));
     }
-    return tf::mean(result);
+    return ::tf::mean(result);
 }
 
 Tensor cross_entropy_loss(const Tensor& logits, const Tensor& target_indices) {
@@ -107,7 +107,7 @@ Tensor hinge_loss(const Tensor& pred, const Tensor& target) {
     for (size_t i = 0; i < pred.numel(); ++i) {
         rp[i] = std::max(0.0f, 1.0f - tp[i] * pp[i]);
     }
-    return tf::mean(result);
+    return ::tf::mean(result);
 }
 
 float cosine_similarity(const Tensor& a, const Tensor& b) {
@@ -148,7 +148,7 @@ Tensor kl_divergence(const Tensor& pred_log_probs, const Tensor& target_probs) {
         }
     }
 
-    return tf::mean(result);
+    return ::tf::mean(result);
 }
 
 Tensor focal_loss(const Tensor& pred, const Tensor& target, float alpha, float gamma_param) {
@@ -170,7 +170,7 @@ Tensor focal_loss(const Tensor& pred, const Tensor& target, float alpha, float g
         rp[i] = -alpha_t * std::pow(1.0f - p_t, gamma_param) * std::log(p_t);
     }
 
-    return tf::mean(result);
+    return ::tf::mean(result);
 }
 
 Tensor label_smooth_cross_entropy(const Tensor& logits, const Tensor& targets,

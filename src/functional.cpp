@@ -45,12 +45,12 @@ Tensor linear(const Tensor& input, const Tensor& weight) {
 Tensor normalize(const Tensor& x, float p, int dim, float eps) {
     // For 1D: normalize the whole vector
     if (x.ndim() == 1) {
-        float n = tf::norm(x, p);
+        float n = ::tf::norm(x, p);
         if (n < eps) n = eps;
-        return tf::div(x, n);
+        return ::tf::div(x, n);
     }
     // For 2D along dim:
-    Tensor n = tf::norm(x, p, dim, true);
+    Tensor n = ::tf::norm(x, p, dim, true);
     Tensor result(x.shape());
     const float* xp = x.data_ptr();
     const float* np = n.data_ptr();
@@ -102,7 +102,8 @@ Tensor pairwise_distance(const Tensor& x1, const Tensor& x2, float p) {
     return result;
 }
 
-Tensor cosine_similarity(const Tensor& x1, const Tensor& x2, int dim, float eps) {
+Tensor cosine_similarity(const Tensor& x1, const Tensor& x2, int axis, float eps) {
+    (void)axis; // currently implemented for last-dim / full; param kept for API compat
     if (x1.shape() != x2.shape())
         throw std::invalid_argument("cosine_similarity: shape mismatch");
 
@@ -157,7 +158,7 @@ Tensor one_hot(const Tensor& indices, size_t num_classes) {
 }
 
 Tensor scaled_softmax(const Tensor& x, float temperature, int axis) {
-    Tensor scaled = tf::div(x, temperature);
+    Tensor scaled = ::tf::div(x, temperature);
     return nn::softmax(scaled, axis);
 }
 

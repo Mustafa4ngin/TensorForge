@@ -68,10 +68,10 @@ void orthogonal_(Tensor& t) {
     size_t cols = t.numel() / rows;
 
     // Create a random matrix
-    Tensor random_mat = tf::randn({rows, cols});
+    Tensor random_mat = ::tf::randn({rows, cols});
 
     // Compute QR decomposition
-    QRResult result = tf::qr(random_mat);
+    QRResult result = ::tf::qr(random_mat);
 
     // Use Q (or its first rows/cols depending on shape)
     float* tp = t.data_ptr();

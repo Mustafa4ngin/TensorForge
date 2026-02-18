@@ -2,6 +2,7 @@
 
 #include "tensorforge/tensor.hpp"
 #include <utility>
+#include "tensorforge/svd.hpp"
 
 namespace tf {
 
@@ -84,5 +85,9 @@ Tensor matrix_power(const Tensor& a, int n);
 
 // Kronecker product
 Tensor kron(const Tensor& a, const Tensor& b);
+
+// SVD of A (m x n) -> A ~= U @ diag(S) @ Vt
+// full_matrices controls economy vs full U/V shapes
+SVDResult svd(const Tensor& a, bool full_matrices);
 
 } // namespace tf
