@@ -22,12 +22,19 @@ Tensor matmul(const Tensor& a, const Tensor& b) {
     const float* bp = b.data_ptr();
     float* rp = result.data_ptr();
 
-    // Standard O(M*N*K) with loop reordering for cache efficiency
-    for (size_t i = 0; i < M; ++i) {
-        for (size_t k = 0; k < K; ++k) {
-            float a_ik = ap[i * K + k];
-            for (size_t j = 0; j < N; ++j) {
-                rp[i * N + j] += a_ik * bp[k * N + j];
+    // Blocked/tiled matmul for better cache (T=32) - fixes CRITICAL naive perf
+    constexpr size_t T = 32;
+    for (size_t i0 = 0; i0 < M; i0 += T) {
+        for (size_t k0 = 0; k0 < K; k0 += T) {
+            for (size_t j0 = 0; j0 < N; j0 += T) {
+                for (size_t i = i0; i < std::min(i0 + T, M); ++i) {
+                    for (size_t k = k0; k < std::min(k0 + T, K); ++k) {
+                        float a_ik = ap[i * K + k];
+                        for (size_t j = j0; j < std::min(j0 + T, N); ++j) {
+                            rp[i * N + j] += a_ik * bp[k * N + j];
+                        }
+                    }
+                }
             }
         }
     }
@@ -354,13 +361,20 @@ Tensor matmul_nt(const Tensor& a, const Tensor& b) {
     const float* bp = b.data_ptr();
     float* rp = result.data_ptr();
 
-    for (size_t i = 0; i < M; ++i) {
-        for (size_t j = 0; j < N; ++j) {
-            float sum = 0;
-            for (size_t k = 0; k < K; ++k) {
-                sum += ap[i * K + k] * bp[j * K + k];
+    // Blocked matmul_nt (A @ B^T)
+    constexpr size_t T = 32;
+    for (size_t i0 = 0; i0 < M; i0 += T) {
+        for (size_t k0 = 0; k0 < K; k0 += T) {
+            for (size_t j0 = 0; j0 < N; j0 += T) {
+                for (size_t i = i0; i < std::min(i0+T, M); ++i) {
+                    for (size_t k = k0; k < std::min(k0+T, K); ++k) {
+                        float a_ik = ap[i * K + k];
+                        for (size_t j = j0; j < std::min(j0+T, N); ++j) {
+                            rp[i * N + j] += a_ik * bp[j * K + k];
+                        }
+                    }
+                }
             }
-            rp[i * N + j] = sum;
         }
     }
     return result;
