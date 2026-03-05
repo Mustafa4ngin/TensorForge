@@ -44,6 +44,8 @@ set(LIB_SOURCES
     src/stats.cpp
     src/storage.cpp
     src/svd.cpp
+    src/fft.cpp
+
 
     src/tensor.cpp
     src/tensor_ops.cpp
