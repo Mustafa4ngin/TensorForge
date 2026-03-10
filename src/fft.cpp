@@ -22,12 +22,21 @@ RFFTResult rfft(const Tensor& x, bool full) {
     const float* xp = x.data_ptr();
     float* rp = re.data_ptr();
     float* ip = im.data_ptr();
+    // Precompute twiddles for perf (addresses naive trig calls)
+    std::vector<float> cos_tab(n * out_n), sin_tab(n * out_n);
+    for (size_t k = 0; k < out_n; ++k) {
+        for (size_t j = 0; j < n; ++j) {
+            float ang = -2.0f * PI * static_cast<float>(k * j) / static_cast<float>(n);
+            cos_tab[k*n + j] = std::cos(ang);
+            sin_tab[k*n + j] = std::sin(ang);
+        }
+    }
     for (size_t k = 0; k < out_n; ++k) {
         float sumr = 0, sumi = 0;
         for (size_t j = 0; j < n; ++j) {
-            float ang = -2.0f * PI * static_cast<float>(k * j) / static_cast<float>(n);
-            sumr += xp[j] * std::cos(ang);
-            sumi += xp[j] * std::sin(ang);
+            size_t idx = k * n + j;
+            sumr += xp[j] * cos_tab[idx];
+            sumi += xp[j] * sin_tab[idx];
         }
         rp[k] = sumr;
         ip[k] = sumi;

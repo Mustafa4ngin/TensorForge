@@ -395,16 +395,24 @@ Tensor bmm(const Tensor& a, const Tensor& b) {
     const float* bp = b.data_ptr();
     float* rp = result.data_ptr();
 
+    constexpr size_t T = 32;
     for (size_t batch = 0; batch < B; ++batch) {
         const float* a_batch = ap + batch * M * K;
         const float* b_batch = bp + batch * K * N;
         float* r_batch = rp + batch * M * N;
 
-        for (size_t i = 0; i < M; ++i) {
-            for (size_t k = 0; k < K; ++k) {
-                float a_ik = a_batch[i * K + k];
-                for (size_t j = 0; j < N; ++j) {
-                    r_batch[i * N + j] += a_ik * b_batch[k * N + j];
+        // Tiled bmm (fix naive after matmul was tiled)
+        for (size_t i0 = 0; i0 < M; i0 += T) {
+            for (size_t k0 = 0; k0 < K; k0 += T) {
+                for (size_t j0 = 0; j0 < N; j0 += T) {
+                    for (size_t i = i0; i < std::min(i0 + T, M); ++i) {
+                        for (size_t k = k0; k < std::min(k0 + T, K); ++k) {
+                            float a_ik = a_batch[i * K + k];
+                            for (size_t j = j0; j < std::min(j0 + T, N); ++j) {
+                                r_batch[i * N + j] += a_ik * b_batch[k * N + j];
+                            }
+                        }
+                    }
                 }
             }
         }
