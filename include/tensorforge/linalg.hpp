@@ -90,4 +90,7 @@ Tensor kron(const Tensor& a, const Tensor& b);
 // full_matrices controls economy vs full U/V shapes
 SVDResult svd(const Tensor& a, bool full_matrices);
 
+// Moore-Penrose pseudo-inverse via SVD (small singular values thresholded by rcond * max(S))
+Tensor pinv(const Tensor& a, float rcond = 1e-6f);
+
 } // namespace tf

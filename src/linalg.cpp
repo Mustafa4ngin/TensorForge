@@ -679,4 +679,26 @@ Tensor kron(const Tensor& a, const Tensor& b) {
     return result;
 }
 
+Tensor pinv(const Tensor& a, float rcond) {
+    if (a.ndim() != 2) throw std::invalid_argument("pinv requires 2D");
+    auto [U, S, Vt] = svd(a, false);
+    size_t m = a.dim(0), n = a.dim(1), k = S.numel();
+    float smax = 0;
+    const float* sp = S.data_ptr();
+    for (size_t i=0; i<k; ++i) smax = std::max(smax, sp[i]);
+    float tol = rcond * smax;
+    // build S+ diag with 1/s for >tol , 0 else
+    Tensor Sp({k, k});
+    float* spp = Sp.data_ptr();
+    for (size_t i=0; i<k; ++i) {
+        spp[i*k + i] = (sp[i] > tol ? 1.0f / sp[i] : 0.0f);
+    }
+    // pinv = Vt.T @ S+ @ U.T   (for A = U S Vt , pinv = Vt.T Sp U.T ? adjust thin
+    Tensor Vtt = transpose(Vt); // n x k
+    Tensor Ut = transpose(U);   // k x m
+    Tensor tmp = matmul(Sp, Ut); // k x m
+    Tensor res = matmul(Vtt, tmp); // n x m
+    return res;
+}
+
 } // namespace tf

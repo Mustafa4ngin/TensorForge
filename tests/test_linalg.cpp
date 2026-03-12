@@ -275,4 +275,18 @@ TEST(linalg_trace_det_basic_volume) {
     }
 }
 
+TEST(linalg_pinv_basic) {
+    // simple overdet
+    Tensor A = Tensor::from_vector({1,2, 3,4, 5,6}, {3,2});
+    Tensor Ap = pinv(A);
+    // A @ Ap @ A ~ A (property)
+    Tensor r = matmul( matmul(A, Ap), A );
+    float err = 0;
+    const float* ap = A.data_ptr(); const float* rp = r.data_ptr();
+    for (size_t i=0; i<A.numel(); ++i) err = std::max(err, std::abs(ap[i]-rp[i]));
+    ASSERT_LT(err, 0.1f);
+    ASSERT_EQ(Ap.dim(0), size_t(2));
+    ASSERT_EQ(Ap.dim(1), size_t(3));
+}
+
 RUN_TESTS()
