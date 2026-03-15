@@ -2,6 +2,7 @@
 #include "tensorforge/autograd.hpp"
 #include "tensorforge/ops.hpp"
 #include "tensorforge/reduce.hpp"
+#include "tensorforge/random.hpp"
 #include <cmath>
 
 using namespace tf;
@@ -299,6 +300,41 @@ TEST(autograd_complex_graph) {
     ASSERT_NEAR(x.grad().at_flat(1), 0.5f, 1e-5);
     ASSERT_NEAR(x.grad().at_flat(2), 0.5f, 1e-5);
     ASSERT_NEAR(x.grad().at_flat(3), 0.5f, 1e-5);
+}
+
+// Volume test for autograd flagship (many ops, shapes, grad checks)
+TEST(autograd_volume_stress) {
+    for (int s = 1; s <= 8; ++s) {
+        size_t n = s * 2;
+        Tensor a = ::tf::randn({n});
+        a.set_requires_grad(true);
+        Tensor b = ::tf::randn({n});
+        b.set_requires_grad(true);
+        Tensor mul_ab = ag::mul_scalar(a, 2.0f);
+        Tensor c = ag::add(mul_ab, b);
+        Tensor relu_c = ag::relu(c);
+        Tensor l = ag::mean(relu_c);
+        l.backward();
+        ASSERT_TRUE(a.has_grad());
+        ASSERT_TRUE(b.has_grad());
+        // basic grad non zero for some
+        bool has_nonzero = false;
+        const float* ga = a.grad().data_ptr();
+        for (size_t i=0; i<n; ++i) if (std::abs(ga[i]) > 1e-6f) { has_nonzero=true; break; }
+        ASSERT_TRUE(has_nonzero);
+        // reset for next
+        a.zero_grad(); b.zero_grad();
+    }
+    // more for matmul grad etc
+    for (int m=2; m<=5; ++m) {
+        Tensor A = ::tf::randn({(size_t)m, (size_t)m+1}); A.set_requires_grad(true);
+        Tensor B = ::tf::randn({(size_t)m+1, (size_t)m}); B.set_requires_grad(true);
+        Tensor C = ag::matmul(A, B);
+        Tensor L = ag::sum(C);
+        L.backward();
+        ASSERT_TRUE(A.has_grad());
+        ASSERT_EQ(A.grad().dim(0), size_t(m));
+    }
 }
 
 RUN_TESTS()

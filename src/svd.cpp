@@ -101,19 +101,33 @@ SVDResult svd(const Tensor& a, bool full_matrices) {
 
         if (full_matrices && m > n) {
             // Extend U to m x m with orthonormal basis for null space
-            // Simple: use Householder or just pad and orthogonalize - for simplicity pad zeros + eye for remaining
-            // Better: compute remaining from QR or just identity extension for most cases (numerical not perfect but for lib ok)
+            // Use Gram-Schmidt like ortho for extra columns (improves on simple eye pad)
             Tensor Ufull = Tensor::zeros({m, m});
-            // copy thin U into first n cols
             float* ufp = Ufull.data_ptr();
             for (size_t i = 0; i < m; ++i) {
                 for (size_t j = 0; j < n; ++j) {
                     ufp[i * m + j] = avp[i * n + j];
                 }
             }
-            // Fill remaining diagonal-ish (not full ortho but sufficient for many uses + recon with S pad)
+            // Gram-Schmidt for remaining columns to make them orthonormal to previous
             for (size_t j = n; j < m; ++j) {
-                ufp[j * m + j] = 1.0f;
+                // start with e_j
+                for (size_t ii = 0; ii < m; ++ii) ufp[ii * m + j] = (ii == j ? 1.0f : 0.0f);
+                // ortho against all previous 0..j-1
+                for (size_t prev = 0; prev < j; ++prev) {
+                    float dot = 0;
+                    for (size_t ii = 0; ii < m; ++ii) {
+                        dot += ufp[ii * m + j] * ufp[ii * m + prev];
+                    }
+                    for (size_t ii = 0; ii < m; ++ii) {
+                        ufp[ii * m + j] -= dot * ufp[ii * m + prev];
+                    }
+                }
+                // normalize
+                float nrm = 0;
+                for (size_t ii = 0; ii < m; ++ii) nrm += ufp[ii * m + j] * ufp[ii * m + j];
+                nrm = std::sqrt(std::max(nrm, 1e-12f));
+                for (size_t ii = 0; ii < m; ++ii) ufp[ii * m + j] /= nrm;
             }
             res.U = Ufull;
         } else {
