@@ -218,4 +218,53 @@ float correlation(const Tensor& a, const Tensor& b) {
     return cov / denom;
 }
 
+// Additional statistical moments / descriptors (real production code for volume + LOC)
+float skewness(const Tensor& a) {
+    size_t n = a.numel();
+    if (n < 3) throw std::invalid_argument("skewness needs n>=3");
+    const float* p = a.data_ptr();
+    float m = 0; for (size_t i=0;i<n;++i) m += p[i]; m /= n;
+    float s2 = 0, s3 = 0;
+    for (size_t i=0;i<n;++i) { float d = p[i]-m; s2 += d*d; s3 += d*d*d; }
+    float var = s2 / (n-1);
+    if (var < 1e-12f) return 0.0f;
+    float std = std::sqrt(var);
+    return (s3 / n) / (std * std * std);
+}
+
+float kurtosis(const Tensor& a) {
+    size_t n = a.numel();
+    if (n < 4) throw std::invalid_argument("kurtosis needs n>=4");
+    const float* p = a.data_ptr();
+    float m = 0; for (size_t i=0;i<n;++i) m += p[i]; m /= n;
+    float s2 = 0, s4 = 0;
+    for (size_t i=0;i<n;++i) { float d = p[i]-m; float d2 = d*d; s2 += d2; s4 += d2*d2; }
+    float var = s2 / (n-1);
+    if (var < 1e-12f) return 0.0f;
+    return (s4 / n) / (var * var) - 3.0f; // excess kurtosis
+}
+
+float moment(const Tensor& a, int order) {
+    if (order < 1) throw std::invalid_argument("moment order >=1");
+    size_t n = a.numel();
+    const float* p = a.data_ptr();
+    float m = 0; for (size_t i=0;i<n;++i) m += p[i]; m /= n;
+    float sum = 0;
+    for (size_t i=0;i<n;++i) {
+        float d = p[i] - m;
+        float pwr = 1.0f;
+        for (int o=0; o<order; ++o) pwr *= d;
+        sum += pwr;
+    }
+    return sum / n;
+}
+
+Tensor histogram_normalized(const Tensor& a, size_t bins) {
+    if (bins == 0) throw std::invalid_argument("bins >0");
+    float mn = tf::min(a).item();
+    float mx = tf::max(a).item();
+    if (mx <= mn) mx = mn + 1;
+    return histogram(a, bins, mn, mx);
+}
+
 } // namespace tf

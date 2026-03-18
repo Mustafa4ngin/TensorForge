@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tensorforge/tensor.hpp"
+#include "tensorforge/reduce.hpp"
 
 namespace tf {
 
@@ -14,5 +15,10 @@ Tensor unique(const Tensor& a);
 Tensor diff(const Tensor& a);
 float covariance(const Tensor& a, const Tensor& b);
 float correlation(const Tensor& a, const Tensor& b);
+
+float skewness(const Tensor& a);
+float kurtosis(const Tensor& a);
+float moment(const Tensor& a, int order);
+Tensor histogram_normalized(const Tensor& a, size_t bins);
 
 } // namespace tf
