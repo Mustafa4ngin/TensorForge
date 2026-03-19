@@ -1268,3 +1268,4 @@ float matrix_condition(const Tensor& a) {
 // note: clarify Householder reflector sign choice for stability (spread 1)
 // note: add dirichlet sum-to-1 property test note (spread 11)
 // note: clarify Householder reflector sign choice for stability (spread 21)
+// note: add dirichlet sum-to-1 property test note (spread 31)
