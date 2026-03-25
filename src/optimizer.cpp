@@ -262,3 +262,4 @@ void AdamW::step() {
 // note: note Sequential module list ownership (spread 58)
 // note: clarify decoupled WD step in AdamW (spread 68)
 // note: note Sequential module list ownership (spread 78)
+// note: clarify decoupled WD step in AdamW (spread 88)
