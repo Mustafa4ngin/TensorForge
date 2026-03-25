@@ -53,11 +53,20 @@ Tensor irfft(const Tensor& re, const Tensor& im, size_t n) {
     const float* rp = re.data_ptr();
     const float* ip = im.data_ptr();
     float scale = 1.0f / static_cast<float>(n);
+    // Precompute twiddles (symmetric to rfft)
+    std::vector<float> cos_tab(n * ns), sin_tab(n * ns);
+    for (size_t j = 0; j < n; ++j) {
+        for (size_t k = 0; k < ns; ++k) {
+            float ang = 2.0f * PI * static_cast<float>(k * j) / static_cast<float>(n);
+            cos_tab[j*ns + k] = std::cos(ang);
+            sin_tab[j*ns + k] = std::sin(ang);
+        }
+    }
     for (size_t j = 0; j < n; ++j) {
         float sum = 0;
         for (size_t k = 0; k < ns; ++k) {
-            float ang = 2.0f * PI * static_cast<float>(k * j) / static_cast<float>(n);
-            sum += rp[k] * std::cos(ang) - ip[k] * std::sin(ang);
+            size_t idx = j * ns + k;
+            sum += rp[k] * cos_tab[idx] - ip[k] * sin_tab[idx];
         }
         op[j] = sum * scale;
     }
