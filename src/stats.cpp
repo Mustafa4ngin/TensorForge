@@ -1,4 +1,5 @@
 #include "tensorforge/stats.hpp"
+#include "tensorforge/ops.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -265,6 +266,30 @@ Tensor histogram_normalized(const Tensor& a, size_t bins) {
     float mx = tf::max(a).item();
     if (mx <= mn) mx = mn + 1;
     return histogram(a, bins, mn, mx);
+}
+
+Tensor zscore(const Tensor& a, float eps) {
+    size_t n = a.numel();
+    if (n == 0) return Tensor({0});
+    const float* p = a.data_ptr();
+    float m = 0, v = 0;
+    for (size_t i=0; i<n; ++i) m += p[i];
+    m /= n;
+    for (size_t i=0; i<n; ++i) { float d = p[i]-m; v += d*d; }
+    v = std::sqrt(v / n + eps);
+    Tensor r({n});
+    float* rp = r.data_ptr();
+    for (size_t i=0; i<n; ++i) rp[i] = (p[i] - m) / v;
+    return r;
+}
+
+Tensor robust_scale(const Tensor& a, float eps) {
+    // median / (mad + eps)
+    float m = median(a);
+    Tensor med = Tensor::full(a.shape(), m);
+    Tensor d = tf::abs(tf::sub(a, med));
+    float mad = median(d) + eps;
+    return tf::div(tf::sub(a, med), mad);
 }
 
 } // namespace tf

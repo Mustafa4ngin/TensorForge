@@ -1,5 +1,6 @@
 #include "test_framework.hpp"
 #include "tensorforge/stats.hpp"
+#include "tensorforge/random.hpp"
 #include <cmath>
 
 using namespace tf;
@@ -190,6 +191,20 @@ TEST(mode_index_all_same) {
     Tensor a = Tensor::from_vector({7, 7, 7}, {3});
     size_t idx = mode_index(a);
     ASSERT_EQ(idx, size_t(0));
+}
+
+TEST(stats_new_funcs_volume) {
+    for (int i=0; i<20; ++i) {
+        Tensor a = ::tf::randn({5 + i%10});
+        Tensor zs = zscore(a);
+        ASSERT_EQ(zs.numel(), a.numel());
+        Tensor rs = robust_scale(a);
+        ASSERT_EQ(rs.numel(), a.numel());
+        // skew/kurt may be nan for small, just call
+        float sk = skewness(a);
+        float ku = kurtosis(a);
+        (void)sk; (void)ku;
+    }
 }
 
 RUN_TESTS()

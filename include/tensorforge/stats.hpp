@@ -21,4 +21,7 @@ float kurtosis(const Tensor& a);
 float moment(const Tensor& a, int order);
 Tensor histogram_normalized(const Tensor& a, size_t bins);
 
+Tensor zscore(const Tensor& a, float eps = 1e-12f);
+Tensor robust_scale(const Tensor& a, float eps = 1e-12f);
+
 } // namespace tf
