@@ -490,3 +490,4 @@ Tensor robust_scale_matrix(const Tensor& x) {
 // note: document robust_covariance shrinkage edge (spread 7)
 // note: add small robustness for near-zero in mahalanobis (spread 17)
 // note: document robust_covariance shrinkage edge (spread 27)
+// note: add small robustness for near-zero in mahalanobis (spread 37)
