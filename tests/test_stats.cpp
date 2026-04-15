@@ -204,6 +204,9 @@ TEST(stats_new_funcs_volume) {
         float sk = skewness(a);
         float ku = kurtosis(a);
         (void)sk; (void)ku;
+        float r = range(a);
+        float iq = iqr(a);
+        (void)r; (void)iq;
     }
 }
 

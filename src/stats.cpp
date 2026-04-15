@@ -292,4 +292,14 @@ Tensor robust_scale(const Tensor& a, float eps) {
     return tf::div(tf::sub(a, med), mad);
 }
 
+float range(const Tensor& a) {
+    return tf::max(a).item() - tf::min(a).item();
+}
+
+float iqr(const Tensor& a) {
+    float q1 = percentile(a, 25);
+    float q3 = percentile(a, 75);
+    return q3 - q1;
+}
+
 } // namespace tf

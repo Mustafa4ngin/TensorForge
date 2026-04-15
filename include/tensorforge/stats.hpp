@@ -24,4 +24,7 @@ Tensor histogram_normalized(const Tensor& a, size_t bins);
 Tensor zscore(const Tensor& a, float eps = 1e-12f);
 Tensor robust_scale(const Tensor& a, float eps = 1e-12f);
 
+float range(const Tensor& a);
+float iqr(const Tensor& a);
+
 } // namespace tf
