@@ -13,6 +13,7 @@
 #include "tensorforge/broadcast.hpp"
 #include "tensorforge/autograd.hpp"
 #include "tensorforge/nn.hpp"
+#include "tensorforge/conv.hpp"
 #include "tensorforge/optimizer.hpp"
 #include "tensorforge/loss.hpp"
 #include "tensorforge/training.hpp"
