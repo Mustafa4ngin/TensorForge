@@ -489,3 +489,4 @@ Tensor lsqr_improved(const Tensor& A, const Tensor& b, size_t maxiter=100, float
 // note: document reorth optional path in GMRES Arnoldi (spread 122)
 // note: document kaiming fan_in for Conv spatial (spread 132)
 // note: document reorth optional path in GMRES Arnoldi (spread 142)
+// note: document kaiming fan_in for Conv spatial (spread 152)
