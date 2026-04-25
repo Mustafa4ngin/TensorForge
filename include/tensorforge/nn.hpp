@@ -247,6 +247,23 @@ private:
     Tensor hidden_state_;
 };
 
+// LSTM Cell (high quality, detailed gates, for sequence modeling)
+class LSTMCell : public Module {
+public:
+    LSTMCell(size_t input_size, size_t hidden_size);
+    // input: [batch, input], hidden, cell: [batch, hidden]
+    // returns {hidden, cell}
+    std::pair<Tensor, Tensor> forward(Tensor& input, Tensor& hidden, Tensor& cell);
+    std::vector<Tensor*> parameters() override;
+    std::string name() const override { return "LSTMCell"; }
+
+    Tensor W_ii, W_if, W_ig, W_io; // input weights
+    Tensor W_hi, W_hf, W_hg, W_ho; // hidden
+    Tensor b_ii, b_if, b_ig, b_io;
+    Tensor b_hi, b_hf, b_hg, b_ho;
+    size_t input_size_, hidden_size_;
+};
+
 // Scaled Dot-Product Multi-Head Attention
 class MultiHeadAttention : public Module {
 public:

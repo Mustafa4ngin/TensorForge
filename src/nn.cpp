@@ -718,6 +718,73 @@ std::vector<Tensor*> GRUCell::parameters() {
             &b_ir, &b_iz, &b_in, &b_hr, &b_hz, &b_hn};
 }
 
+// LSTMCell impl (detailed gates: input, forget, cell, output)
+LSTMCell::LSTMCell(size_t input_size, size_t hidden_size)
+    : input_size_(input_size), hidden_size_(hidden_size) {
+    float bound = 1.0f / std::sqrt(static_cast<float>(input_size));
+    auto& eng = RandomEngine::instance();
+    std::uniform_real_distribution<float> dist(-bound, bound);
+
+    auto init_w = [&](Tensor& w) {
+        float* p = w.data_ptr();
+        for (size_t i=0; i<w.numel(); ++i) p[i] = dist(eng.generator());
+        w.set_requires_grad(true);
+    };
+    auto init_b = [&](Tensor& b, float val=0.0f) {
+        float* p = b.data_ptr();
+        for (size_t i=0; i<b.numel(); ++i) p[i] = val;
+        b.set_requires_grad(true);
+    };
+
+    W_ii = Tensor({hidden_size, input_size}); init_w(W_ii);
+    W_if = Tensor({hidden_size, input_size}); init_w(W_if);
+    W_ig = Tensor({hidden_size, input_size}); init_w(W_ig);
+    W_io = Tensor({hidden_size, input_size}); init_w(W_io);
+
+    W_hi = Tensor({hidden_size, hidden_size}); init_w(W_hi);
+    W_hf = Tensor({hidden_size, hidden_size}); init_w(W_hf);
+    W_hg = Tensor({hidden_size, hidden_size}); init_w(W_hg);
+    W_ho = Tensor({hidden_size, hidden_size}); init_w(W_ho);
+
+    b_ii = Tensor({hidden_size}); init_b(b_ii);
+    b_if = Tensor({hidden_size}); init_b(b_if, 1.0f); // forget bias 1
+    b_ig = Tensor({hidden_size}); init_b(b_ig);
+    b_io = Tensor({hidden_size}); init_b(b_io);
+
+    b_hi = Tensor({hidden_size}); init_b(b_hi);
+    b_hf = Tensor({hidden_size}); init_b(b_hf, 1.0f);
+    b_hg = Tensor({hidden_size}); init_b(b_hg);
+    b_ho = Tensor({hidden_size}); init_b(b_ho);
+}
+
+std::pair<Tensor, Tensor> LSTMCell::forward(Tensor& input, Tensor& hidden, Tensor& cell) {
+    // standard LSTM gates using existing add/mul/matmul/sigmoid/tanh
+    Tensor xi = add( matmul(input, transpose(W_ii)) , b_ii );
+    Tensor hi = add( matmul(hidden, transpose(W_hi)) , b_hi );
+    Tensor ii = sigmoid( add(xi, hi) );
+
+    Tensor xf = add( matmul(input, transpose(W_if)) , b_if );
+    Tensor hf = add( matmul(hidden, transpose(W_hf)) , b_hf );
+    Tensor ff = sigmoid( add(xf, hf) );
+
+    Tensor xg = add( matmul(input, transpose(W_ig)) , b_ig );
+    Tensor hg = add( matmul(hidden, transpose(W_hg)) , b_hg );
+    Tensor gg = tanh( add(xg, hg) );
+
+    Tensor xo = add( matmul(input, transpose(W_io)) , b_io );
+    Tensor ho = add( matmul(hidden, transpose(W_ho)) , b_ho );
+    Tensor oo = sigmoid( add(xo, ho) );
+
+    Tensor cell_new = add( mul(ff, cell) , mul(ii, gg) );
+    Tensor hidden_new = mul( oo , tanh(cell_new) );
+    return {hidden_new, cell_new};
+}
+
+std::vector<Tensor*> LSTMCell::parameters() {
+    return {&W_ii, &W_if, &W_ig, &W_io, &W_hi, &W_hf, &W_hg, &W_ho,
+            &b_ii, &b_if, &b_ig, &b_io, &b_hi, &b_hf, &b_hg, &b_ho};
+}
+
 // MultiHeadAttention
 MultiHeadAttention::MultiHeadAttention(size_t embed_dim, size_t num_heads)
     : W_q(embed_dim, embed_dim), W_k(embed_dim, embed_dim),
