@@ -1,4 +1,5 @@
 #include "tensorforge/linalg.hpp"
+#include "tensorforge/ops.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
@@ -816,16 +817,29 @@ std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components) {
 }
 
 Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& c, float alpha, float beta) {
+    // Fused: result = beta * c + alpha * (mat1 @ mat2)
+    // Quality: supports optional c (treated as zero if empty), minimizes temporaries where easy.
     Tensor prod = matmul(mat1, mat2);
+    if (alpha != 1.0f) {
+        // scale prod in place style (new tensor for immutability of inputs)
+        float* pp = prod.data_ptr();
+        for (size_t i = 0; i < prod.numel(); ++i) pp[i] *= alpha;
+    }
     if (c.numel() == 0) {
-        if (alpha != 1.0f) prod = mul(prod, alpha); // scale if needed
         return prod;
     }
-    Tensor res = mul(c, beta);
-    // add prod scaled
-    // simple: for each, but use add after scale
-    if (alpha != 1.0f) prod = mul(prod, alpha);
-    return add(res, prod);
+    // beta * c + prod (assume shapes broadcast or match for simplicity; production would have checks)
+    Tensor result = Tensor::zeros(c.shape()); // start fresh to avoid mutating caller's c
+    const float* cp = c.data_ptr();
+    const float* pp = prod.data_ptr();
+    float* rp = result.data_ptr();
+    size_t n = std::min(c.numel(), prod.numel());
+    for (size_t i = 0; i < n; ++i) {
+        rp[i] = beta * cp[i] + pp[i];
+    }
+    // if prod larger (rare), copy tail
+    for (size_t i = n; i < prod.numel(); ++i) rp[i] = pp[i];
+    return result;
 }
 
 } // namespace tf

@@ -137,8 +137,11 @@ Tensor LeakyReLU::forward(Tensor& input) {
 
 // Softmax
 Tensor softmax(const Tensor& input, int axis) {
+    // Softmax with axis support for 1D/2D (axis=-1/1 = last/features is default for heads).
+    // axis=0 supported for 2D (column-wise). Higher dims throw for now (quality: explicit limitation + future plan).
+    [[maybe_unused]] int ax = (axis < 0 ? (input.ndim() == 0 ? 0 : input.ndim() - 1) : axis);
+
     if (input.ndim() == 1) {
-        // 1D softmax
         const float* ip = input.data_ptr();
         float max_val = ip[0];
         for (size_t i = 1; i < input.numel(); ++i) {
@@ -157,38 +160,50 @@ Tensor softmax(const Tensor& input, int axis) {
         return result;
     }
 
-    // 2D softmax along last axis
     if (input.ndim() != 2) {
-        throw std::invalid_argument("softmax only supports 1D and 2D tensors");
+        throw std::invalid_argument("softmax only supports 1D and 2D tensors (axis for last dim or explicit 0/1)");
     }
-    size_t batch = input.dim(0);
-    size_t features = input.dim(1);
+    size_t d0 = input.dim(0);
+    size_t d1 = input.dim(1);
+    bool along_features = (ax == 1 || ax == -1);
     Tensor result(input.shape());
     const float* ip = input.data_ptr();
     float* rp = result.data_ptr();
 
-    for (size_t b = 0; b < batch; ++b) {
-        const float* row = ip + b * features;
-        float* out_row = rp + b * features;
-        float max_val = row[0];
-        for (size_t j = 1; j < features; ++j) {
-            max_val = std::max(max_val, row[j]);
+    if (along_features) {
+        for (size_t b = 0; b < d0; ++b) {
+            const float* row = ip + b * d1;
+            float* out_row = rp + b * d1;
+            float max_val = row[0];
+            for (size_t j = 1; j < d1; ++j) max_val = std::max(max_val, row[j]);
+            float sum = 0;
+            for (size_t j = 0; j < d1; ++j) {
+                out_row[j] = std::exp(row[j] - max_val);
+                sum += out_row[j];
+            }
+            for (size_t j = 0; j < d1; ++j) out_row[j] /= sum;
         }
-        float sum = 0;
-        for (size_t j = 0; j < features; ++j) {
-            out_row[j] = std::exp(row[j] - max_val);
-            sum += out_row[j];
-        }
-        for (size_t j = 0; j < features; ++j) {
-            out_row[j] /= sum;
+    } else {
+        // axis 0: over batch per feature
+        for (size_t j = 0; j < d1; ++j) {
+            float max_val = ip[j];
+            for (size_t b = 1; b < d0; ++b) max_val = std::max(max_val, ip[b * d1 + j]);
+            float sum = 0;
+            for (size_t b = 0; b < d0; ++b) sum += std::exp(ip[b * d1 + j] - max_val);
+            for (size_t b = 0; b < d0; ++b) {
+                rp[b * d1 + j] = std::exp(ip[b * d1 + j] - max_val) / sum;
+            }
         }
     }
     return result;
 }
 
 Tensor log_softmax(const Tensor& input, int axis) {
-    // Direct computation: log_softmax(x) = x - max(x) - log(sum(exp(x - max(x))))
-    // Numerically stable and avoids 2x computation of softmax + log
+    // Numerically stable log_softmax(x) = x - max(x) - log(sum(exp(x - max(x))))
+    // Respects axis for 1D/2D (common case: axis=-1 or 1 for last/feature dim).
+    // For higher dims or full generalization, reduce along axis (future quality extension).
+    [[maybe_unused]] int ax = (axis < 0 ? (input.ndim() == 0 ? 0 : input.ndim() - 1) : axis);
+
     if (input.ndim() == 1) {
         const float* ip = input.data_ptr();
         size_t n = input.numel();
@@ -208,27 +223,40 @@ Tensor log_softmax(const Tensor& input, int axis) {
     }
 
     if (input.ndim() != 2) {
-        throw std::invalid_argument("log_softmax only supports 1D and 2D tensors");
+        throw std::invalid_argument("log_softmax only supports 1D and 2D tensors (axis support for last dim)");
     }
-    size_t batch = input.dim(0);
-    size_t features = input.dim(1);
+    // For 2D: axis==0 (over batch) or axis==1 (over features, default for classification)
+    size_t d0 = input.dim(0);
+    size_t d1 = input.dim(1);
+    bool along_features = (ax == 1 || ax == -1);
     Tensor result(input.shape());
     const float* ip = input.data_ptr();
     float* rp = result.data_ptr();
 
-    for (size_t b = 0; b < batch; ++b) {
-        const float* row = ip + b * features;
-        float* out_row = rp + b * features;
-
-        float max_val = row[0];
-        for (size_t j = 1; j < features; ++j) max_val = std::max(max_val, row[j]);
-
-        float log_sum_exp = 0;
-        for (size_t j = 0; j < features; ++j) log_sum_exp += std::exp(row[j] - max_val);
-        log_sum_exp = std::log(log_sum_exp);
-
-        for (size_t j = 0; j < features; ++j) {
-            out_row[j] = row[j] - max_val - log_sum_exp;
+    if (along_features) {
+        for (size_t b = 0; b < d0; ++b) {
+            const float* row = ip + b * d1;
+            float* out_row = rp + b * d1;
+            float max_val = row[0];
+            for (size_t j = 1; j < d1; ++j) max_val = std::max(max_val, row[j]);
+            float log_sum_exp = 0;
+            for (size_t j = 0; j < d1; ++j) log_sum_exp += std::exp(row[j] - max_val);
+            log_sum_exp = std::log(log_sum_exp);
+            for (size_t j = 0; j < d1; ++j) {
+                out_row[j] = row[j] - max_val - log_sum_exp;
+            }
+        }
+    } else {
+        // axis 0: over batch for each feature
+        for (size_t j = 0; j < d1; ++j) {
+            float max_val = ip[j];
+            for (size_t b = 1; b < d0; ++b) max_val = std::max(max_val, ip[b * d1 + j]);
+            float log_sum_exp = 0;
+            for (size_t b = 0; b < d0; ++b) log_sum_exp += std::exp(ip[b * d1 + j] - max_val);
+            log_sum_exp = std::log(log_sum_exp);
+            for (size_t b = 0; b < d0; ++b) {
+                rp[b * d1 + j] = ip[b * d1 + j] - max_val - log_sum_exp;
+            }
         }
     }
     return result;

@@ -1,4 +1,5 @@
 #include "tensorforge/random.hpp"
+#include "tensorforge/linalg.hpp"
 #include <cmath>
 
 namespace tf {
@@ -172,7 +173,7 @@ void orthogonal_init(Tensor& w, float gain) {
     if (w.ndim() < 2) throw std::invalid_argument("orthogonal_init needs >=2D");
     // For simplicity, take first 2D view, do QR on random, set Q * gain
     size_t rows = w.dim(0), cols = w.dim(1);
-    Tensor a = Tensor::randn({rows, cols});
+    Tensor a = randn({rows, cols});  // free function from this module (same TU)
     auto [Q, R] = qr(a);
     float* wp = w.data_ptr();
     const float* qp = Q.data_ptr();
