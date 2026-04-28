@@ -396,3 +396,4 @@ Tensor uniform(float low, float high, const Shape& shape) {
 // note: note Givens c/s hypot formula source (spread 13)
 // note: note gamma shape<1 transformation fallback math (spread 23)
 // note: note Givens c/s hypot formula source (spread 33)
+// note: note gamma shape<1 transformation fallback math (spread 43)
