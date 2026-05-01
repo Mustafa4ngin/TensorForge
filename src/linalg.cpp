@@ -709,4 +709,16 @@ Tensor pinv(const Tensor& a, float rcond) {
     return res;
 }
 
+size_t matrix_rank(const Tensor& a, float tol) {
+    if (a.ndim() != 2) throw std::invalid_argument("matrix_rank requires 2D");
+    auto [U, S, Vt] = svd(a, false);
+    size_t r = 0;
+    const float* sp = S.data_ptr();
+    float smax = 0;
+    for (size_t i=0; i<S.numel(); ++i) smax = std::max(smax, sp[i]);
+    float t = tol * smax;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > t) ++r;
+    return r;
+}
+
 } // namespace tf

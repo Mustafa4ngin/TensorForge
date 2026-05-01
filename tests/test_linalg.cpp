@@ -289,4 +289,16 @@ TEST(linalg_pinv_basic) {
     ASSERT_EQ(Ap.dim(1), size_t(3));
 }
 
+TEST(linalg_matrix_rank) {
+    Tensor I = Tensor::eye(4);
+    ASSERT_EQ(matrix_rank(I), size_t(4));
+    Tensor Z = Tensor::zeros({3,3});
+    ASSERT_EQ(matrix_rank(Z), size_t(0));
+    for (int i=0; i<10; ++i) {
+        Tensor r = Tensor::randn({4,3});
+        size_t rk = matrix_rank(r);
+        ASSERT_LE(rk, 3u);
+    }
+}
+
 RUN_TESTS()

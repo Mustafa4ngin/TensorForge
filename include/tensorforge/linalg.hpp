@@ -93,4 +93,7 @@ SVDResult svd(const Tensor& a, bool full_matrices);
 // Moore-Penrose pseudo-inverse via SVD (small singular values thresholded by rcond * max(S))
 Tensor pinv(const Tensor& a, float rcond = 1e-6f);
 
+// Rank via SVD (count singular > tol)
+size_t matrix_rank(const Tensor& a, float tol = 1e-6f);
+
 } // namespace tf
