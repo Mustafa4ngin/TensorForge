@@ -8,14 +8,6 @@ namespace tf {
 Tensor interp(const Tensor& x, const Tensor& xp, const Tensor& fp) {
 
 // [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
-
-// [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
-
-// [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
-
-// [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
-
-// [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
     if (xp.ndim() != 1 || fp.ndim() != 1) {
         throw std::invalid_argument("interp: xp and fp must be 1D");
     }
