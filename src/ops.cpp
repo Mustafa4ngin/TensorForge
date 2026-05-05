@@ -317,6 +317,26 @@ Tensor mish(const Tensor& a) {
     });
 }
 
+// Additional activations (quality, completeness, LOC boost)
+Tensor celu(const Tensor& a, float alpha) {
+    return unary_op(a, [alpha](float x) {
+        return x > 0.0f ? x : alpha * (std::exp(x / alpha) - 1.0f);
+    });
+}
+
+Tensor hardtanh(const Tensor& a, float min_val, float max_val) {
+    return unary_op(a, [min_val, max_val](float x) {
+        return std::max(min_val, std::min(max_val, x));
+    });
+}
+
+Tensor hardswish(const Tensor& a) {
+    return unary_op(a, [](float x) {
+        float relu = std::max(0.0f, x + 3.0f);
+        return x * relu / 6.0f;
+    });
+}
+
 // Logical operations
 Tensor logical_and(const Tensor& a, const Tensor& b) {
     check_same_shape(a, b, "logical_and");

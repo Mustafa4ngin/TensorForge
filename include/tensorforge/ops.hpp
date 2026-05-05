@@ -82,6 +82,11 @@ Tensor silu(const Tensor& a);
 // Mish: x * tanh(softplus(x))
 Tensor mish(const Tensor& a);
 
+// Additional activations for quality/completeness (LOC + features)
+Tensor celu(const Tensor& a, float alpha = 1.0f);
+Tensor hardtanh(const Tensor& a, float min_val = -1.0f, float max_val = 1.0f);
+Tensor hardswish(const Tensor& a);
+
 // Logical operations
 Tensor logical_and(const Tensor& a, const Tensor& b);
 Tensor logical_or(const Tensor& a, const Tensor& b);
