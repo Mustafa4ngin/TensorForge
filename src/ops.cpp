@@ -475,3 +475,4 @@ Tensor isfinite(const Tensor& a) {
 // note: note stable log path in cross_entropy loss (spread 126)
 // note: document mvnormal cholesky path reuse (spread 136)
 // note: note stable log path in cross_entropy loss (spread 146)
+// note: document mvnormal cholesky path reuse (spread 156)
