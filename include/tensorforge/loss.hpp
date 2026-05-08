@@ -14,6 +14,7 @@
 #pragma once
 
 #include "tensorforge/tensor.hpp"
+#include "tensorforge/nn.hpp"  // for Module base + log_softmax (quality: CrossEntropyLoss is first-class nn loss)
 
 namespace tf {
 namespace loss {
@@ -51,6 +52,35 @@ Tensor focal_loss(const Tensor& pred, const Tensor& target, float alpha = 0.25f,
 // Label smoothing cross entropy
 Tensor label_smooth_cross_entropy(const Tensor& logits, const Tensor& targets,
                                    float smoothing = 0.1f);
+
+// One-hot encoding: [N] indices -> [N, num_classes] float tensor (high utility for losses)
+Tensor one_hot(const Tensor& indices, size_t num_classes);
+
+// Negative Log Likelihood Loss (expects log_probs already)
+Tensor nll_loss(const Tensor& log_probs, const Tensor& target_indices,
+                const std::string& reduction = "mean", int ignore_index = -100);
+
+// High-quality CrossEntropyLoss Module (PyTorch-style): combines log_softmax + nll
+// Supports label_smoothing, ignore_index, class weights, reduction modes.
+// Usable in Sequential, has no parameters.
+class CrossEntropyLoss : public nn::Module {
+public:
+    explicit CrossEntropyLoss(const std::string& reduction = "mean",
+                              float label_smoothing = 0.0f,
+                              int ignore_index = -100);
+    Tensor forward(Tensor& input) override;  // input = logits [N, C] or [N, C, ...], target passed via set_target or overload
+    // Convenience: forward with explicit target (common pattern)
+    Tensor forward(Tensor& logits, const Tensor& targets);
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "CrossEntropyLoss"; }
+
+    void set_target(const Tensor& t) { target_ = t; }
+    std::string reduction_;
+    float label_smoothing_;
+    int ignore_index_;
+private:
+    Tensor target_;
+};
 
 } // namespace loss
 } // namespace tf

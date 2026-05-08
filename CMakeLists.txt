@@ -95,6 +95,7 @@ set(TEST_SOURCES
     tests/test_fft.cpp
     tests/test_conv.cpp
     tests/test_sparse.cpp
+    tests/test_loss.cpp
 
     tests/test_tensor.cpp
     tests/test_tensor_ops.cpp
