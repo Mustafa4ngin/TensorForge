@@ -298,6 +298,8 @@ TEST(linalg_matrix_rank) {
         Tensor r = Tensor::randn({4,3});
         size_t rk = matrix_rank(r);
         ASSERT_LE(rk, 3u);
+        float c = cond(r);
+        ASSERT_GT(c, 0.0f);
     }
 }
 

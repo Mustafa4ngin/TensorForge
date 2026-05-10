@@ -721,4 +721,14 @@ size_t matrix_rank(const Tensor& a, float tol) {
     return r;
 }
 
+float cond(const Tensor& a) {
+    if (a.ndim() != 2) throw std::invalid_argument("cond requires 2D");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float smax = sp[0];
+    float smin = sp[S.numel()-1];
+    if (smin < 1e-12f) return 1e30f; // large for sing
+    return smax / smin;
+}
+
 } // namespace tf

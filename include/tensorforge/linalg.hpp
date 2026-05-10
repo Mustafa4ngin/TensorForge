@@ -96,4 +96,7 @@ Tensor pinv(const Tensor& a, float rcond = 1e-6f);
 // Rank via SVD (count singular > tol)
 size_t matrix_rank(const Tensor& a, float tol = 1e-6f);
 
+// Condition number (max_s / min_s from SVD, for non-sing)
+float cond(const Tensor& a);
+
 } // namespace tf
