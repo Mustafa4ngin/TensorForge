@@ -54,10 +54,10 @@ Tensor label_smooth_cross_entropy(const Tensor& logits, const Tensor& targets,
                                    float smoothing = 0.1f);
 
 // One-hot encoding: [N] indices -> [N, num_classes] float tensor (high utility for losses)
-Tensor one_hot(const Tensor& indices, size_t num_classes);
+[[nodiscard]] Tensor one_hot(const Tensor& indices, size_t num_classes);
 
 // Negative Log Likelihood Loss (expects log_probs already)
-Tensor nll_loss(const Tensor& log_probs, const Tensor& target_indices,
+[[nodiscard]] Tensor nll_loss(const Tensor& log_probs, const Tensor& target_indices,
                 const std::string& reduction = "mean", int ignore_index = -100);
 
 // High-quality CrossEntropyLoss Module (PyTorch-style): combines log_softmax + nll
