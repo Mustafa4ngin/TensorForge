@@ -46,6 +46,7 @@ set(LIB_SOURCES
     src/svd.cpp
     src/fft.cpp
     src/conv.cpp
+    src/sparse.cpp
     src/tensor.cpp
     src/tensor_ops.cpp
     src/training.cpp
@@ -93,6 +94,7 @@ set(TEST_SOURCES
     tests/test_svd.cpp
     tests/test_fft.cpp
     tests/test_conv.cpp
+    tests/test_sparse.cpp
 
     tests/test_tensor.cpp
     tests/test_tensor_ops.cpp
