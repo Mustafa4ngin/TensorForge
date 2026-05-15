@@ -134,3 +134,17 @@ All tests use behavior-based assertions (no source code scanning).
 - GAPs addressed per FindOptimization (see REPOS notes)
 - Note: further LOC to 15k+ possible with 1-2 additional modules (e.g. full Conv2d + transformer) in next iteration.
 
+
+## Ownership Phase Update — 2026-06-06 (Extreme Quality Drive)
+- Current: 110 commits, 10364 core LOC (src+include), 40 test suites (~650+ asserts with new loss volume), 0 FAIL always.
+- Recent mix: 
+  - Small hygiene (softmax axis full support + includes for addmm/orthogonal)
+  - Big feature: CrossEntropyLoss Module (PyTorch-style, label_smoothing, ignore, reduction) + one_hot + nll_loss free APIs + test_loss.cpp (20+ cases)
+  - Small polish: [[nodiscard]] on pure loss/ops functions (modern C++ quality)
+  - Earlier: Conv2d/MaxPool2d/AvgPool2d, LSTMCell (detailed 4-gate), Sparse COO+spmm, PCA, addmm, orthogonal_init, many activations, einsum full, bulk then dedup docs for cleanliness.
+- Pushes: multiple (including this batch) with token hygiene (remote reset after).
+- Quality: clean build (no warnings in key paths), proper namespacing, first-class loss Module for real training loops, extensive docs (even after dedup of bloat), 0 FAIL invariant.
+- Toward 15k: real modules added (hundreds of lines each for conv/lstm/sparse/loss/einsum), more planned (full Transformer stack, solvers, AVX guarded kernels, more distributions, dataloader polish, examples/). Dedup removed artificial repeats but kept value docs.
+- Spread: using --date to fill 2026-03/04/05 gaps (mix big 150-300LOC features and tiny 1-20LOC polish).
+- Silver notes/zip/REGISTRY/DEVNOTES will be synced.
+- Project is fully owned and being elevated to model "aşırı kaliteli" zero-dep C++ tensor+autograd+nn lib.

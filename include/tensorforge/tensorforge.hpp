@@ -28,6 +28,7 @@
 #include "tensorforge/nn.hpp"
 #include "tensorforge/conv.hpp"
 #include "tensorforge/sparse.hpp"
+#include "tensorforge/transformer.hpp"
 #include "tensorforge/optimizer.hpp"
 #include "tensorforge/loss.hpp"
 #include "tensorforge/training.hpp"
