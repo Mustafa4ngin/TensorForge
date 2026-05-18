@@ -392,3 +392,4 @@ std::pair<float, float> givens(float f, float g);
 // note: extend einsum contraction cost model comment (spread 19)
 // note: extend matmul_nt autograd registration note (spread 29)
 // note: extend einsum contraction cost model comment (spread 39)
+// note: extend matmul_nt autograd registration note (spread 49)
