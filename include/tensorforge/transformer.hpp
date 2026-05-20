@@ -16,9 +16,9 @@ namespace nn {
 class PositionalEncoding : public Module {
 public:
     PositionalEncoding(size_t embed_dim, size_t max_len = 5000, float dropout = 0.1f);
-    Tensor forward(Tensor& input) override;
+    [[nodiscard]] Tensor forward(Tensor& input) override;
     std::vector<Tensor*> parameters() override { return {}; } // pure positional, no learned params in base sinusoidal
-    std::string name() const override { return "PositionalEncoding"; }
+    [[nodiscard]] std::string name() const override { return "PositionalEncoding"; }
 
     void set_training(bool train) { training_ = train; }
     bool is_training() const { return training_; }
