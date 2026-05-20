@@ -99,4 +99,7 @@ size_t matrix_rank(const Tensor& a, float tol = 1e-6f);
 // Condition number (max_s / min_s from SVD, for non-sing)
 float cond(const Tensor& a);
 
+// Vectorize (column major flatten)
+Tensor vec(const Tensor& a);
+
 } // namespace tf

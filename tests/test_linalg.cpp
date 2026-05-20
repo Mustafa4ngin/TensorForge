@@ -300,6 +300,8 @@ TEST(linalg_matrix_rank) {
         ASSERT_LE(rk, 3u);
         float c = cond(r);
         ASSERT_GT(c, 0.0f);
+        Tensor v = vec(r);
+        ASSERT_EQ(v.numel(), size_t(12));
     }
 }
 

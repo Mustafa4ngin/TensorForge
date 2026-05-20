@@ -731,4 +731,8 @@ float cond(const Tensor& a) {
     return smax / smin;
 }
 
+Tensor vec(const Tensor& a) {
+    return a.reshape({a.numel()});
+}
+
 } // namespace tf
