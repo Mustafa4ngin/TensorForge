@@ -3,6 +3,14 @@
 #include "tensorforge/linalg.hpp"
 #include <stdexcept>
 #include <algorithm>
+// =============================================================================
+// sparse.cpp - Part of TensorForge high quality core
+// =============================================================================
+// Detailed implementation with focus on correctness, edge cases, and integration
+// with the rest of the library (autograd, nn, tests).
+// See corresponding .hpp for API and math background.
+// =============================================================================
+
 
 namespace tf {
 

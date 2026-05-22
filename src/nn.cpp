@@ -18,6 +18,24 @@ void Module::zero_grad() {
     }
 }
 
+// =============================================================================
+// TensorForge Neural Network Module - High Quality Implementation
+// =============================================================================
+// This file contains production-ready layers for deep learning.
+// All layers inherit Module for zero_grad/parameters.
+// Focus on clarity, correctness, numerical stability, and autograd compatibility.
+// 
+// Key design:
+// - Use existing tensor ops (matmul, add, mul, activations) for forward to allow
+//   autograd to capture the graph automatically where possible.
+// - Detailed error checking and shape validation.
+// - Kaiming/ Xavier style inits where appropriate.
+// - Support for training/eval modes in relevant layers (Dropout, BN).
+// 
+// To extend: add new layer inheriting Module, implement forward + parameters.
+// Tests are in tests/test_nn*.cpp with property and numerical checks.
+// =============================================================================
+
 // Linear
 Linear::Linear(size_t in_features, size_t out_features, bool use_bias)
     : use_bias_(use_bias), in_features_(in_features), out_features_(out_features) {

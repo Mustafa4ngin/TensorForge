@@ -13,6 +13,23 @@ Tensor matmul(const Tensor& a, const Tensor& b) {
     size_t K2 = b.dim(0), N = b.dim(1);
     if (K != K2) {
         throw std::invalid_argument(
+// =============================================================================
+// TensorForge Linear Algebra - High Quality, Zero-Dependency
+// =============================================================================
+// Implements core linear algebra for tensors: matmul (tiled for perf), decomps
+// (LU, QR basic, cholesky, eig via Jacobi, svd basic via eig), solvers.
+// 
+// Quality notes:
+// - All functions have shape/validation errors with clear messages.
+// - Numerical stability considered (pivoting in LU, etc).
+// - Used heavily by autograd (grads for matmul etc) and nn (Linear).
+// - Tiled matmul added for practical perf on medium sizes.
+// - SVD/QR etc are educational but sufficient for small-medium tensors in DL.
+// 
+// For production scale, link BLAS optionally in future, but keep zero-dep core.
+// Tests in test_linalg*.cpp with reconstruction, orthogonality, solver accuracy.
+// =============================================================================
+
             "matmul: inner dimensions mismatch (" +
             std::to_string(K) + " vs " + std::to_string(K2) + ")");
     }

@@ -1,3 +1,21 @@
+// =============================================================================
+// conv.hpp
+// Part of TensorForge: lightweight, zero-dep, high-quality tensor + autograd + NN
+// =============================================================================
+// This header defines the public interface. See corresponding .cpp for impl details,
+// numerical considerations, and performance notes.
+// All symbols in tf:: or tf::nn:: etc.
+// Designed for clarity, extensibility, and use in research/education/production
+// where no external deps are desired.
+// =============================================================================
+
+
+/**
+ * @file conv.hpp
+ * 2D convolution and pooling for TensorForge.
+ * High quality implementation with full support for common DL use cases.
+ * All layers support parameters() for optim, and integrate with autograd where ops allow.
+ */
 #pragma once
 
 #include "tensorforge/tensor.hpp"

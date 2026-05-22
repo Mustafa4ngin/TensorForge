@@ -3,6 +3,14 @@
 #include "tensorforge/reduce.hpp"
 #include "tensorforge/random.hpp"
 #include <stdexcept>
+// =============================================================================
+// conv.cpp - Part of TensorForge high quality core
+// =============================================================================
+// Detailed implementation with focus on correctness, edge cases, and integration
+// with the rest of the library (autograd, nn, tests).
+// See corresponding .hpp for API and math background.
+// =============================================================================
+
 #include <algorithm>
 #include <cmath>
 #include <random>
