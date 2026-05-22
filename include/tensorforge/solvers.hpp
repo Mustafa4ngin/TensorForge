@@ -1,0 +1,54 @@
+#pragma once
+
+#include "tensorforge/tensor.hpp"
+#include <vector>
+#include <string>
+
+namespace tf {
+
+/**
+ * Iterative solvers for linear systems Ax = b (high quality, zero external deps).
+ * Focus on practical, numerically reasonable implementations for ML / scientific use.
+ * All functions throw on shape mismatch or non-convergence where appropriate.
+ */
+
+/**
+ * Conjugate Gradient (CG) for symmetric positive-definite (SPD) A.
+ * Solves A x = b.
+ * Returns the approximate solution x.
+ * 
+ * Parameters:
+ *   A: square matrix (will be used via matmul; user responsible for SPD)
+ *   b: right-hand side vector or [N,1]
+ *   x0: initial guess (optional, zeros if empty)
+ *   tol: relative residual tolerance (||r|| / ||b|| < tol)
+ *   maxiter: max iterations (0 => min(2*N, 1000))
+ *   residuals: if non-null, appends residual norms at each iteration
+ *
+ * Quality notes:
+ * - Classic Hestenes-Stiefel CG with exact arithmetic in mind.
+ * - Early exit on small residuals or stagnation.
+ * - Does not modify A or b.
+ */
+Tensor cg(const Tensor& A, const Tensor& b,
+          Tensor x0 = Tensor(),
+          float tol = 1e-6f,
+          size_t maxiter = 0,
+          std::vector<float>* residuals = nullptr);
+
+/**
+ * Preconditioned CG (very light diagonal/Jacobi preconditioner for demo).
+ * M = diag(A), solve M^{-1} A x = M^{-1} b approximately.
+ * Falls back to plain CG if diagonal is poor.
+ */
+Tensor pcg_diag(const Tensor& A, const Tensor& b,
+                Tensor x0 = Tensor(),
+                float tol = 1e-6f,
+                size_t maxiter = 0);
+
+/**
+ * Simple utility: residual norm ||b - A x|| (Frobenius / euclidean for vectors).
+ */
+float residual_norm(const Tensor& A, const Tensor& x, const Tensor& b);
+
+} // namespace tf

@@ -116,12 +116,14 @@ Tensor irfft2(const Tensor& re, const Tensor& im, size_t n0, size_t n1) {
     if (re.ndim() != 2) throw std::invalid_argument("irfft2 2D");
     size_t h = re.dim(0), w = re.dim(1);
     if (n1 == 0) n1 = 2*(w-1);
-    Tensor out({h, n1});
+    size_t out_h = (n0 == 0 ? h : n0);
+    Tensor out({out_h, n1});
     const float* rp = re.data_ptr();
     const float* ip = im.data_ptr();
     float* op = out.data_ptr();
     float scale = 1.0f / static_cast<float>(n1);
-    for (size_t r=0; r<h; ++r) {
+    size_t fill_h = std::min(h, out_h);
+    for (size_t r=0; r<fill_h; ++r) {
         for (size_t j=0; j<n1; ++j) {
             float sum = 0;
             for (size_t k=0; k<w; ++k) {

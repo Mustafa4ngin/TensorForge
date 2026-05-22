@@ -48,6 +48,7 @@ set(LIB_SOURCES
     src/conv.cpp
     src/sparse.cpp
     src/transformer.cpp
+    src/solvers.cpp
     src/tensor.cpp
     src/tensor_ops.cpp
     src/training.cpp
@@ -98,6 +99,7 @@ set(TEST_SOURCES
     tests/test_sparse.cpp
     tests/test_loss.cpp
     tests/test_transformer.cpp
+    tests/test_solvers.cpp
 
     tests/test_tensor.cpp
     tests/test_tensor_ops.cpp

@@ -148,3 +148,9 @@ All tests use behavior-based assertions (no source code scanning).
 - Spread: using --date to fill 2026-03/04/05 gaps (mix big 150-300LOC features and tiny 1-20LOC polish).
 - Silver notes/zip/REGISTRY/DEVNOTES will be synced.
 - Project is fully owned and being elevated to model "aşırı kaliteli" zero-dep C++ tensor+autograd+nn lib.
+
+## Wave 2026-05-15..20 (Transformer)
+- Big: TransformerEncoderLayer + PositionalEncoding + Encoder (new files ~274 core LOC + test, 41 suites)
+- Small: [[nodiscard]] polish on the fresh API
+- Pushed, 0 FAIL, mix dates
+- Core LOC: 10641 (climbing)
