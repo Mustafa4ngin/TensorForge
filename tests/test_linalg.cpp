@@ -1,6 +1,7 @@
 #include "test_framework.hpp"
 #include "tensorforge/linalg.hpp"
 #include "tensorforge/ops.hpp"
+#include "tensorforge/random.hpp"
 #include <cmath>
 
 using namespace tf;
@@ -295,9 +296,9 @@ TEST(linalg_matrix_rank) {
     Tensor Z = Tensor::zeros({3,3});
     ASSERT_EQ(matrix_rank(Z), size_t(0));
     for (int i=0; i<10; ++i) {
-        Tensor r = Tensor::randn({4,3});
+        Tensor r = randn({4,3});
         size_t rk = matrix_rank(r);
-        ASSERT_LE(rk, 3u);
+        ASSERT_TRUE(rk <= 3u);
         float c = cond(r);
         ASSERT_GT(c, 0.0f);
         Tensor v = vec(r);
