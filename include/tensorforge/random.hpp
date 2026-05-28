@@ -55,6 +55,9 @@ Tensor shuffle(const Tensor& a);
 // Bernoulli sampling
 Tensor bernoulli(const Tensor& probs);
 
+// Exponential distribution (rate lambda), high quality for waiting times etc.
+Tensor exponential(const Tensor& lambda);
+
 // Orthogonal initialization (for RNN/Linear quality)
 void orthogonal_init(Tensor& w, float gain = 1.0f);
 

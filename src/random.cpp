@@ -160,6 +160,21 @@ Tensor bernoulli(const Tensor& probs) {
     return result;
 }
 
+// Exponential: -log(1-U) / lambda , U~uniform(0,1)
+Tensor exponential(const Tensor& lambda) {
+    Tensor result(lambda.shape());
+    const float* lp = lambda.data_ptr();
+    float* rp = result.data_ptr();
+    auto& eng = RandomEngine::instance();
+    std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+    for (size_t i = 0; i < lambda.numel(); ++i) {
+        float u = dist(eng.generator());
+        float l = lp[i] > 0 ? lp[i] : 1.0f;
+        rp[i] = -std::log(1.0f - u) / l;
+    }
+    return result;
+}
+
 // Orthogonal init (high quality for recurrent/weight matrices)
 void orthogonal_init(Tensor& w, float gain) {
     if (w.ndim() < 2) throw std::invalid_argument("orthogonal_init needs >=2D");
