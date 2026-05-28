@@ -113,4 +113,7 @@ float cond(const Tensor& a);
 // Vectorize (column major flatten)
 Tensor vec(const Tensor& a);
 
+// PCA: returns (components, explained_var, mean) for centered data [n_samples, n_features]
+std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components = 0);
+
 } // namespace tf

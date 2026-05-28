@@ -752,4 +752,33 @@ Tensor vec(const Tensor& a) {
     return a.reshape({a.numel()});
 }
 
+std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components) {
+    if (X.ndim() != 2) throw std::invalid_argument("pca 2D [n, d]");
+    size_t n = X.dim(0), d = X.dim(1);
+    if (n_components == 0 || n_components > d) n_components = d;
+    // mean
+    Tensor mean = Tensor::zeros({d});
+    const float* xp = X.data_ptr();
+    float* mp = mean.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mp[j] += xp[i*d + j];
+    for (size_t j=0; j<d; ++j) mp[j] /= n;
+    // center
+    Tensor Xc = Tensor::zeros({n, d});
+    float* cp = Xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = xp[i*d + j] - mp[j];
+    // cov approx via Xc.T @ Xc / (n-1) but use svd on Xc
+    auto [U, S, Vt] = svd(Xc, false);
+    // components = Vt[:k].T  or rows of Vt
+    Tensor comp({n_components, d});
+    float* cop = comp.data_ptr();
+    const float* vtp = Vt.data_ptr();
+    for (size_t k=0; k<n_components; ++k) for (size_t j=0; j<d; ++j) cop[k*d + j] = vtp[k*d + j];  // approx first rows
+    // explained var from S^2 / (n-1)
+    Tensor evar({n_components});
+    float* evp = evar.data_ptr();
+    const float* sp = S.data_ptr();
+    for (size_t k=0; k<n_components; ++k) evp[k] = sp[k]*sp[k] / std::max(1.0f, (float)(n-1));
+    return {comp, evar, mean};
+}
+
 } // namespace tf
