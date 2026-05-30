@@ -53,4 +53,7 @@ Tensor shuffle(const Tensor& a);
 // Bernoulli sampling
 Tensor bernoulli(const Tensor& probs);
 
+// Orthogonal initialization (for RNN/Linear quality)
+void orthogonal_init(Tensor& w, float gain = 1.0f);
+
 } // namespace tf
