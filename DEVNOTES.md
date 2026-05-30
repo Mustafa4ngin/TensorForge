@@ -154,3 +154,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Small: [[nodiscard]] polish on the fresh API
 - Pushed, 0 FAIL, mix dates
 - Core LOC: 10641 (climbing)
+
+## Wave 2026-05-22..28 (Solvers + polish)
+- Big: solvers (CG, PCG-diag) new module ~200 core + test
+- Smalls: fft n0 fix (clean build), exponential dist, [[nodiscard]] on solvers
+- Pushed, 113 commits, 10846+ core, 42 suites 0 FAIL

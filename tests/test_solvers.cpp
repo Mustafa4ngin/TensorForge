@@ -56,4 +56,27 @@ TEST(residual_util) {
     ASSERT_NEAR(rn, 0.0f, 1e-6f);
 }
 
+TEST(gmres_basic) {
+    size_t n = 4;
+    Tensor A = Tensor::zeros({n,n});
+    float* ap = A.data_ptr();
+    for (size_t i=0; i<n; ++i) { ap[i*n+i] = 2.0f; if (i+1<n) ap[i*n+i+1] = 0.5f; if (i>0) ap[i*n+i-1]=0.3f; }
+    Tensor b = Tensor::from_vector({1,2,3,4}, {4});
+    Tensor x = gmres(A, b, Tensor(), 1e-6f, 100, 20);
+    ASSERT_EQ(x.numel(), n);
+    // rough check: residual small
+    float rn = residual_norm(A, x, b);
+    ASSERT_TRUE(rn < 1e-3f);
+}
+
+TEST(random_gamma_beta) {
+    Tensor sh = Tensor::from_vector({2.0f, 3.0f}, {2});
+    Tensor sc = Tensor::from_vector({1.0f, 0.5f}, {2});
+    Tensor g = gamma(sh, sc);
+    ASSERT_EQ(g.numel(), 2u);
+    Tensor be = beta(Tensor::from_vector({2.0f, 5.0f}, {2}), Tensor::from_vector({3.0f, 1.0f}, {2}));
+    ASSERT_EQ(be.numel(), 2u);
+    for (size_t i=0; i<be.numel(); ++i) ASSERT_TRUE(be.data_ptr()[i] > 0.0f && be.data_ptr()[i] < 1.0f);
+}
+
 RUN_TESTS()

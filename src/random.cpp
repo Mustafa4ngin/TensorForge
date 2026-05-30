@@ -1,5 +1,6 @@
 #include "tensorforge/random.hpp"
 #include "tensorforge/linalg.hpp"
+#include "tensorforge/ops.hpp"
 #include <cmath>
 
 namespace tf {
@@ -173,6 +174,66 @@ Tensor exponential(const Tensor& lambda) {
         rp[i] = -std::log(1.0f - u) / l;
     }
     return result;
+}
+
+// Gamma (Marsaglia-Tsang for a>=1, acceptance for a<1) + scale. High quality.
+Tensor gamma(const Tensor& shape, const Tensor& scale_t) {
+    size_t n = shape.numel();
+    Tensor result({n});
+    const float* sp = shape.data_ptr();
+    const float* scp = (scale_t.numel() == n) ? scale_t.data_ptr() : nullptr;
+    float* rp = result.data_ptr();
+    auto& eng = RandomEngine::instance();
+    std::normal_distribution<float> nd(0.0f, 1.0f);
+    std::uniform_real_distribution<float> ud(0.0f, 1.0f);
+
+    for (size_t i=0; i<n; ++i) {
+        float a = sp[i] > 0 ? sp[i] : 1.0f;
+        float sc = scp ? (scp[i] > 0 ? scp[i] : 1.0f) : 1.0f;
+        float x;
+        if (a >= 1.0f) {
+            float d = a - 1.0f/3.0f;
+            float c = 1.0f / std::sqrt(9.0f * d);
+            while (true) {
+                float z = nd(eng.generator());
+                float u = ud(eng.generator());
+                float v = 1.0f + c * z;
+                if (v <= 0) continue;
+                v = v*v*v;
+                float w = d * v;
+                if (u < 1.0f - 0.0331f*(z*z*z*z)) { x = w; break; }
+                if (std::log(u) < 0.5f*z*z + d*(1.0f - v + std::log(v))) { x = w; break; }
+            }
+        } else {
+            while (true) {
+                float u = ud(eng.generator());
+                float v = ud(eng.generator());
+                float x1 = std::pow(u, 1.0f/a);
+                float x2 = std::pow(v, 1.0f/(1.0f-a));
+                if (x1 + x2 <= 1.0f) { x = x1 / (x1+x2); break; }
+            }
+            x *= -std::log(ud(eng.generator()));
+        }
+        rp[i] = x * sc;
+    }
+    return result;
+}
+
+Tensor beta(const Tensor& alpha, const Tensor& beta_param) {
+    size_t n = alpha.numel();
+    if (beta_param.numel() != n && beta_param.numel() != 1)
+        throw std::invalid_argument("beta shapes must match or scalar beta");
+    Tensor ga = gamma(alpha, Tensor::ones({n}));
+    Tensor gb = (beta_param.numel()==1)
+        ? gamma(Tensor::full({n}, beta_param.data_ptr()[0]), Tensor::ones({n}))
+        : gamma(beta_param, Tensor::ones({n}));
+    Tensor s = ::tf::add(ga, gb);
+    Tensor res({n});
+    const float* gap = ga.data_ptr();
+    const float* sp = s.data_ptr();
+    float* rp = res.data_ptr();
+    for (size_t i=0; i<n; ++i) rp[i] = (sp[i]>1e-12f ? gap[i]/sp[i] : 0.5f);
+    return res;
 }
 
 // Orthogonal init (high quality for recurrent/weight matrices)

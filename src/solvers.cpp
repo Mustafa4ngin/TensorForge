@@ -145,4 +145,160 @@ float residual_norm(const Tensor& A, const Tensor& x, const Tensor& b) {
     return std::sqrt( dot(r, r) );
 }
 
+// ================== GMRES (restarted) ==================
+// Internal helper: apply Givens rotation to a small vector (for Hessenberg QR)
+static void apply_givens(float& x, float& y, float c, float s) {
+    float t = c * x + s * y;
+    y = -s * x + c * y;
+    x = t;
+}
+
+Tensor gmres(const Tensor& A, const Tensor& b,
+             Tensor x0, float tol, size_t maxiter, size_t restart,
+             std::vector<float>* residuals) {
+    if (A.ndim() != 2 || A.dim(0) != A.dim(1)) {
+        throw std::invalid_argument("gmres: A must be square");
+    }
+    size_t N = A.dim(0);
+    Tensor bb = ensure_vec(b, "b");
+    if (bb.numel() != N) throw std::invalid_argument("gmres: b size mismatch");
+
+    if (maxiter == 0) maxiter = std::min<size_t>(5 * N, 5000);
+    if (restart == 0) restart = 30;
+    restart = std::min(restart, N);
+
+    Tensor x = (x0.numel() == N) ? ensure_vec(x0, "x0") : Tensor::zeros({N});
+
+    float bnorm = std::sqrt(dot(bb, bb)) + 1e-12f;
+
+    if (residuals) residuals->clear();
+
+    for (size_t outer = 0; outer < maxiter; outer += restart) {
+        Tensor r = ::tf::sub(bb, matmul(A, x.reshape({N,1})).reshape({N}));
+        float rnorm = std::sqrt(dot(r, r));
+
+        if (residuals) residuals->push_back(rnorm);
+        if (rnorm / bnorm < tol) break;
+
+        // beta = ||r||
+        float beta = rnorm;
+
+        // V basis: [N, restart+1]
+        Tensor V = Tensor::zeros({N, restart + 1});
+        // Hessenberg H: (restart+1) x restart  (we store as flat or 2D)
+        Tensor H = Tensor::zeros({restart + 1, restart});
+
+        // v0 = r / beta
+        float* v0 = V.data_ptr();
+        const float* rp = r.data_ptr();
+        for (size_t i = 0; i < N; ++i) v0[i] = rp[i] / beta;
+
+        // Givens storage
+        std::vector<float> cs(restart, 0.0f), sn(restart, 0.0f);
+        std::vector<float> g(restart + 1, 0.0f); // right hand side for least squares
+        g[0] = beta;
+
+        size_t j;
+        for (j = 0; j < restart; ++j) {
+            // w = A * vj
+            Tensor vj({N});
+            const float* vj_src = V.data_ptr() + j * N;
+            float* vj_dst = vj.data_ptr();
+            for (size_t i=0; i<N; ++i) vj_dst[i] = vj_src[i];
+
+            Tensor w = matmul(A, vj.reshape({N,1})).reshape({N});
+
+            // Arnoldi: orthogonalize against previous v0..vj
+            float* w_ptr = w.data_ptr();
+            for (size_t i = 0; i <= j; ++i) {
+                const float* vi = V.data_ptr() + i * N;
+                float h = 0.0f;
+                for (size_t k=0; k<N; ++k) h += vi[k] * w_ptr[k];
+                H.data_ptr()[i * restart + j] = h;  // H(i,j)
+                for (size_t k=0; k<N; ++k) w_ptr[k] -= h * vi[k];
+            }
+
+            float wnorm = 0.0f;
+            for (size_t k=0; k<N; ++k) wnorm += w_ptr[k] * w_ptr[k];
+            wnorm = std::sqrt(wnorm);
+
+            H.data_ptr()[(j+1) * restart + j] = wnorm; // H(j+1,j)
+
+            if (wnorm > 1e-14f) {
+                float* vnext = V.data_ptr() + (j+1) * N;
+                for (size_t k=0; k<N; ++k) vnext[k] = w_ptr[k] / wnorm;
+            } else {
+                // happy breakdown
+                j += 1;
+                break;
+            }
+
+            // Apply previous Givens to new column of H
+            for (size_t i = 0; i < j; ++i) {
+                float h1 = H.data_ptr()[i * restart + j];
+                float h2 = H.data_ptr()[(i+1) * restart + j];
+                apply_givens(h1, h2, cs[i], sn[i]);
+                H.data_ptr()[i * restart + j] = h1;
+                H.data_ptr()[(i+1) * restart + j] = h2;
+            }
+
+            // Compute new Givens for this column
+            float h_jj = H.data_ptr()[j * restart + j];
+            float h_j1j = H.data_ptr()[(j+1) * restart + j];
+            float r = std::sqrt(h_jj*h_jj + h_j1j*h_j1j);
+            if (r < 1e-14f) {
+                cs[j] = 1.0f; sn[j] = 0.0f;
+            } else {
+                cs[j] = h_jj / r;
+                sn[j] = -h_j1j / r;  // note sign convention
+            }
+            // Apply to H
+            float tmp = H.data_ptr()[j * restart + j];
+            H.data_ptr()[j * restart + j] = cs[j]*tmp + sn[j]*h_j1j;  // becomes r
+            H.data_ptr()[(j+1)*restart + j] = 0.0f; // exact zero after rotation
+
+            // Apply to g
+            apply_givens(g[j], g[j+1], cs[j], sn[j]);
+
+            float resid = std::abs(g[j+1]);
+            if (residuals) residuals->push_back(resid);
+
+            if (resid / bnorm < tol) {
+                j += 1;
+                break;
+            }
+        }
+
+        // Solve small upper triangular system H(0:j,0:j) y = g(0:j)  (back-sub)
+        size_t m = j; // effective steps
+        std::vector<float> y(m, 0.0f);
+        for (int ii = (int)m - 1; ii >= 0; --ii) {
+            float s = g[ii];
+            for (size_t k = ii + 1; k < m; ++k) {
+                s -= H.data_ptr()[ii * restart + k] * y[k];
+            }
+            float hii = H.data_ptr()[ii * restart + ii];
+            y[ii] = (std::abs(hii) > 1e-14f) ? (s / hii) : 0.0f;
+        }
+
+        // x = x + V(:,0:m) * y
+        float* xp = x.data_ptr();
+        for (size_t col = 0; col < m; ++col) {
+            const float* vcol = V.data_ptr() + col * N;
+            float yc = y[col];
+            for (size_t i = 0; i < N; ++i) {
+                xp[i] += yc * vcol[i];
+            }
+        }
+
+        // Check final residual
+        Tensor rfinal = ::tf::sub(bb, matmul(A, x.reshape({N,1})).reshape({N}));
+        float rfn = std::sqrt(dot(rfinal, rfinal));
+        if (residuals) residuals->push_back(rfn);
+        if (rfn / bnorm < tol) break;
+    }
+
+    return x;
+}
+
 } // namespace tf

@@ -51,4 +51,25 @@ Tensor pcg_diag(const Tensor& A, const Tensor& b,
  */
 float residual_norm(const Tensor& A, const Tensor& x, const Tensor& b);
 
+/**
+ * GMRES (Generalized Minimal Residual) - for general (non-symmetric, non-SPD) square systems.
+ * Classic restarted GMRES(m).
+ * Returns approximate solution x.
+ *
+ * High-quality implementation notes:
+ * - Uses Arnoldi with modified Gram-Schmidt (clear, educational, sufficient for moderate sizes).
+ * - Givens rotations for the small upper-Hessenberg least-squares problem (stable, no explicit QR each step).
+ * - Restart parameter m (Krylov subspace size per cycle).
+ * - Supports optional initial guess and residual history.
+ * - Early exit on small residual or happy breakdown.
+ *
+ * For very large/sparse, a matrix-free operator version would be ideal (future extension).
+ */
+Tensor gmres(const Tensor& A, const Tensor& b,
+             Tensor x0 = Tensor(),
+             float tol = 1e-6f,
+             size_t maxiter = 0,
+             size_t restart = 30,
+             std::vector<float>* residuals = nullptr);
+
 } // namespace tf

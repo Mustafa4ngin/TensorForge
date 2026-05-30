@@ -58,7 +58,11 @@ Tensor bernoulli(const Tensor& probs);
 // Exponential distribution (rate lambda), high quality for waiting times etc.
 Tensor exponential(const Tensor& lambda);
 
-// Orthogonal initialization (for RNN/Linear quality)
-void orthogonal_init(Tensor& w, float gain = 1.0f);
+// Gamma(shape, scale) - Marsaglia-Tsang style for shape >= 1, with fallback for shape < 1.
+// High quality for statistics, Bayesian, etc.
+Tensor gamma(const Tensor& shape, const Tensor& scale = Tensor());
+
+// Beta(alpha, beta) via gamma(alpha) / (gamma(alpha) + gamma(beta)) for alpha,beta > 0.
+Tensor beta(const Tensor& alpha, const Tensor& beta_param);
 
 } // namespace tf
