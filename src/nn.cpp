@@ -1017,3 +1017,4 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 // note: extend PCA sign ambiguity handling doc (spread 134)
 // note: add pre-LN residual comment in TransformerEncoder (spread 144)
 // note: extend PCA sign ambiguity handling doc (spread 154)
+// note: add pre-LN residual comment in TransformerEncoder (spread 164)
