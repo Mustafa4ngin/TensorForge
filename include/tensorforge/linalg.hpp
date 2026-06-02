@@ -116,4 +116,7 @@ Tensor vec(const Tensor& a);
 // PCA: returns (components, explained_var, mean) for centered data [n_samples, n_features]
 std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components = 0);
 
+// Fused addmm: out = beta * out + alpha * (mat1 @ mat2)  (quality perf primitive)
+Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& out = Tensor(), float alpha = 1.0f, float beta = 1.0f);
+
 } // namespace tf

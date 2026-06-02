@@ -781,4 +781,17 @@ std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components) {
     return {comp, evar, mean};
 }
 
+Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& c, float alpha, float beta) {
+    Tensor prod = matmul(mat1, mat2);
+    if (c.numel() == 0) {
+        if (alpha != 1.0f) prod = mul(prod, alpha); // scale if needed
+        return prod;
+    }
+    Tensor res = mul(c, beta);
+    // add prod scaled
+    // simple: for each, but use add after scale
+    if (alpha != 1.0f) prod = mul(prod, alpha);
+    return add(res, prod);
+}
+
 } // namespace tf
