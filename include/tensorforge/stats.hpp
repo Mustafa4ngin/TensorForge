@@ -40,4 +40,8 @@ Tensor robust_scale(const Tensor& a, float eps = 1e-12f);
 float range(const Tensor& a);
 float iqr(const Tensor& a);
 
+// Multivariate stats (high quality additions)
+Tensor covariance_matrix(const Tensor& x);  // [N,D] -> [D,D] sample cov
+Tensor corrcoef_matrix(const Tensor& x);    // normalized cov (diag=1)
+
 } // namespace tf

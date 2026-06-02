@@ -20,6 +20,7 @@ namespace nn {
 
 // ================== im2col helper (for potential matmul path, here for doc/quality) ==================
 Tensor im2col(const Tensor& x, size_t kH, size_t kW, size_t stride, size_t pad) {
+    (void)kH; (void)kW; (void)stride; (void)pad; // params reserved for full im2col; current path uses simplified extraction in conv forward (warnings-as-errors guard)
     // Simplified: returns flattened patches for one sample, caller handles batch
     // For full quality, we use direct loops in forward for clarity and zero extra alloc in hot path.
     if (x.ndim() != 4) throw std::invalid_argument("im2col expects 4D [N,C,H,W]");
