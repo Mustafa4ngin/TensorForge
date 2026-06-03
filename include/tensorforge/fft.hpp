@@ -77,6 +77,11 @@ namespace tf {
 // Cross references: linalg.hpp (spectral helpers), nn.hpp, stats.hpp,
 // random.hpp, tensor.hpp (views + autograd), solvers.hpp (FFT
 // preconditioners in future extensions).
+//
+// Additional note on normalization choice: the 1/N inverse convention
+// makes forward+inverse roundtrips preserve energy (Parseval) up to
+// floating-point error for real signals; this is the behavior validated
+// in test_fft and expected by downstream spectral stats code.
 // ============================================================================
 
 /**
