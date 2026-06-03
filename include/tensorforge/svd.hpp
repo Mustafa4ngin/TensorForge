@@ -76,6 +76,11 @@
 // Cross references: linalg.hpp (core SVD + Householder/Givens), stats.hpp
 // (PCA, robust_covariance), optim.hpp, solvers.hpp (LSQR/pinv), nn.hpp,
 // tensor.hpp (autograd + views).
+//
+// Additional implementation note: the default rcond in pinv uses a
+// scaled machine epsilon times the largest singular value; this matches
+// the policy used in stats::pca and gives consistent rank decisions
+// across the library.
 // ============================================================================
 
 #pragma once
