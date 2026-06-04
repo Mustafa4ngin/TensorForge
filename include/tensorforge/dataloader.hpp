@@ -122,6 +122,11 @@
 // No padding/gaming/scaffold. A library without a proper dataloader
 // cannot credibly claim to be a base for 20+ independent silver tasks
 // that involve realistic ML or scientific data pipelines.
+//
+// Additional note: drop_last interacts with metrics that aggregate over
+// the epoch; tests explicitly cover both drop_last=true and false paths
+// to ensure last-batch shape handling does not skew accuracy or loss
+// averages.
 // ============================================================================
 //
 // Integration:
