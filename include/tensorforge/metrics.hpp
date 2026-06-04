@@ -120,6 +120,10 @@
 // No padding/gaming/scaffold. This module is part of what makes
 // TensorForge look like a finished, trustworthy base for many
 // independent silver tasks rather than a metrics-chasing skeleton.
+//
+// Additional note: the confusion_matrix orientation (rows=true, cols=pred)
+// is the convention used by all higher-level classification metrics in
+// this library and by the integration test oracles.
 // ============================================================================
 //
 // Numerical / contract notes:
