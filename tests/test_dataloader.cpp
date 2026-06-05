@@ -80,6 +80,51 @@ TEST(dataloader_dataset_size) {
     ASSERT_EQ(loader.dataset_size(), size_t(100));
 }
 
+// New high-quality tests for expanded API (Dataset, Sampler, Transforms, DataLoader2)
+TEST(dataset_tensor) {
+    Tensor d = Tensor::from_vector({1,2,3,4}, {4,1});
+    Tensor t = Tensor::from_vector({0,1,0,1}, {4});
+    TensorDataset ds(d, t);
+    ASSERT_EQ(ds.size(), size_t(4));
+    auto [x,y] = ds.get(1);
+    ASSERT_NEAR(x.data_ptr()[0], 2.0f, 1e-6f);
+}
+
+TEST(sampler_sequential_random) {
+    SequentialSampler seq(5);
+    int c=0; while (seq.has_next()) { seq.next_index(); c++; } ASSERT_EQ(c,5);
+    RandomSampler rnd(10, true);
+    int seen=0; while (rnd.has_next()) { rnd.next_index(); seen++; } ASSERT_EQ(seen,10);
+}
+
+TEST(transforms_compose_normalize) {
+    Normalize norm(0.0f, 1.0f);
+    Tensor x = Tensor::from_vector({1,2,3}, {3});
+    Tensor y = norm(x);
+    ASSERT_NEAR(y.data_ptr()[0], 1.0f, 1e-6f);
+    std::vector<std::shared_ptr<Transform>> ts = {std::make_shared<Normalize>(0.0f, 2.0f)};
+    Compose comp(ts);
+    Tensor z = comp(x);
+    ASSERT_NEAR(z.data_ptr()[0], 0.5f, 1e-6f);
+}
+
+TEST(dataloader2_basic) {
+    Tensor d = Tensor::from_vector({1,2,3,4,5,6}, {6,1});
+    Tensor tg = Tensor::from_vector({0,1,0,1,0,1}, {6});
+    auto ds = std::make_shared<TensorDataset>(d, tg);
+    auto samp = std::make_shared<SequentialSampler>(6);
+    DataLoader2 ld(ds, samp, 2, false);
+    int bc=0; while (ld.has_next()) { ld.next(); bc++; }
+    ASSERT_EQ(bc, 3);
+}
+
+TEST(train_test_split_still_works) {
+    Tensor data = Tensor::zeros({10, 3});
+    Tensor tg = Tensor::zeros({10});
+    auto sp = train_test_split(data, tg, 0.3f);
+    ASSERT_EQ(sp.train_data.dim(0) + sp.test_data.dim(0), size_t(10));
+}
+
 TEST(dataloader_reset) {
     manual_seed(42);
     Tensor data = Tensor::from_vector({1,2, 3,4, 5,6}, {3, 2});

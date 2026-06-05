@@ -128,7 +128,8 @@ SVDResult svd(const Tensor& a, bool full_matrices) {
                 // normalize
                 float nrm = 0;
                 for (size_t ii = 0; ii < m; ++ii) nrm += ufp[ii * m + j] * ufp[ii * m + j];
-                nrm = std::sqrt(std::max(nrm, 1e-12f));
+                constexpr float kEps = 1e-12f;
+                nrm = std::sqrt(std::max(nrm, kEps));
                 for (size_t ii = 0; ii < m; ++ii) ufp[ii * m + j] /= nrm;
             }
             res.U = Ufull;

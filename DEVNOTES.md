@@ -159,3 +159,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: solvers (CG, PCG-diag) new module ~200 core + test
 - Smalls: fft n0 fix (clean build), exponential dist, [[nodiscard]] on solvers
 - Pushed, 113 commits, 10846+ core, 42 suites 0 FAIL
+
+## Wave 2026-05-30..06-03 (GMRES + distributions)
+- Big: GMRES (restarted, full Arnoldi/Givens) in solvers ~140+ LOC + tests
+- Smalls: gamma + beta random distributions + tests, [[nodiscard]] polish
+- 117 commits, ~10950+ core, 42 suites 0 FAIL, pushes + spread dates
