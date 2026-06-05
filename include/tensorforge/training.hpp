@@ -49,6 +49,11 @@
 //   - All schedulers are stepped manually by the caller (typical pattern:
 //     for epoch: opt.step(); sched.step(); or sched.step(metric)).
 //
+// Additional note: clip_grad_norm returns the total norm (before clipping)
+// for logging and for potential adaptive clip schedules. The implementation
+// is autograd-transparent (it does not create graph nodes for the scaling
+// itself).
+//
 // Integration:
 //   - Used inside test_training and example training loops together with
 //     nn::Sequential, optim::AdamW, random, dataloader, and metrics.
