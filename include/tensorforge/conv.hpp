@@ -128,6 +128,11 @@
 // No padding/gaming. A tensor+nn library without differentiable,
 // documented, tested convolution cannot host the spatial / image /
 // signal tasks that justify 20+ silver tasks.
+//
+// Additional note: the im2col buffer is the dominant temporary allocation
+// in Conv2d forward; when a MemoryPool is active the buffer is satisfied
+// from the arena, reducing fragmentation for training loops that contain
+// many conv layers.
 // ============================================================================
 //
 // Numerical / perf notes:
