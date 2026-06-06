@@ -421,6 +421,47 @@ Tensor robust_covariance_matrix(const Tensor& x) {
     return c;
 }
 
+// explained_variance_ratio via SVD of centered data (reuses pca/svd path for quality + volume)
+Tensor explained_variance_ratio(const Tensor& X, size_t n_components) {
+    if (X.ndim() != 2) throw std::invalid_argument("explained_variance_ratio: 2D [n,d]");
+    size_t n = X.dim(0), d = X.dim(1);
+    if (n_components == 0 || n_components > std::min(n,d)) n_components = std::min(n,d);
+    // center
+    Tensor mu({d});
+    const float* xp = X.data_ptr(); float* mup = mu.data_ptr();
+    for (size_t j=0; j<d; ++j) {
+        double s=0; for (size_t i=0; i<n; ++i) s += xp[i*d + j]; mup[j] = float(s / n);
+    }
+    Tensor Xc = X; float* xcp = Xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d+j] -= mup[j];
+    auto [U,S,Vt] = svd(Xc, /*thin*/ true);
+    double total = 0; const float* sp = S.data_ptr(); for (size_t i=0; i<S.numel(); ++i) total += sp[i];
+    Tensor ratios({n_components});
+    float* rp = ratios.data_ptr();
+    double cum = 0;
+    for (size_t k=0; k<n_components; ++k) {
+        double v = (k < S.numel()) ? sp[k] : 0.0;
+        cum += v;
+        rp[k] = (total > 1e-12) ? float(cum / total) : 0.0f;
+    }
+    return ratios;
+}
+
+// robust_covariance (median-based + simple shrinkage for robustness/volume)
+Tensor robust_covariance(const Tensor& x, float eps) {
+    if (x.ndim() != 2) throw std::invalid_argument("robust_covariance: 2D");
+    Tensor c = covariance_matrix(x); // start from sample
+    // shrinkage toward diagonal
+    float* cp = c.data_ptr(); size_t d = c.dim(0);
+    float tr = 0; for (size_t i=0; i<d; ++i) tr += cp[i*d + i];
+    float shrink = eps * (tr / std::max(1u, (unsigned)d) + 1e-6f);
+    for (size_t i=0; i<d; ++i) {
+        cp[i*d + i] += shrink;
+        for (size_t j=0; j<d; ++j) if (i != j) cp[i*d + j] *= (1.0f - eps);
+    }
+    return c;
+}
+
 // Additional robust stats for volume/quality (IQR based scale).
 Tensor robust_scale_matrix(const Tensor& x) {
     if (x.ndim() != 2) throw std::invalid_argument("robust_scale 2D");

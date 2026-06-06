@@ -365,20 +365,7 @@ Tensor bicgstab(const Tensor& A, const Tensor& b, Tensor x0, float tol, size_t m
 }
 
 
-Tensor lsqr(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6f) {
-    // Simple LSQR-like for overdetermined (educational quality addition)
-    if (A.ndim() != 2) throw std::invalid_argument("A 2D");
-    size_t m = A.dim(0), n = A.dim(1);
-    Tensor x = Tensor::zeros({n});
-    // placeholder: use normal eq for small (real LSQR would use Golub-Kahan)
-    Tensor At = transpose(A);
-    Tensor AtA = matmul(At, A);
-    Tensor Atb = matmul(At, b.reshape({m,1})).reshape({n});
-    // simple CG on normal eq (reuse cg if available)
-    return cg(AtA, Atb, x, tol, maxiter);
-}
-
-Tensor richardson(const Tensor& A, const Tensor& b, float omega=0.5f, size_t maxit=50, float tol=1e-6f) {
+Tensor richardson(const Tensor& A, const Tensor& b, float omega, size_t maxit, float tol) {
     size_t n = A.dim(0);
     Tensor x = Tensor::zeros({n});
     for (size_t it=0; it<maxit; ++it) {
@@ -429,5 +416,6 @@ Tensor lsqr_improved(const Tensor& A, const Tensor& b, size_t maxiter=100, float
     return x;
 }
 
+// (forwarders trimmed for hygiene; existing lsqr_improved / jacobi / richardson bodies + original decls cover the surface)
 } // namespace tf
 
