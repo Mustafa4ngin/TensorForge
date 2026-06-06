@@ -71,6 +71,12 @@
 //   - Part of the autonomous drive to 100% compliance.
 //
 // Substantive sustained development only. 2026-06.
+//
+// Additional allocator note: the pool uses a simple arena with bump
+// allocation for temporary tensors during training; fallback to
+// system new/delete when the arena is exhausted or for long-lived
+// parameters. Allocations are aligned and the pool can be reset
+// per-iteration to keep peak memory predictable.
 // ============================================================================
 
 #pragma once
