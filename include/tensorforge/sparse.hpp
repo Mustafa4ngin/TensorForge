@@ -113,6 +113,11 @@
 // Cross references: tensor.hpp (gather/scatter), linalg.hpp (matmul
 // under spmm), nn.hpp, stats.hpp, solvers.hpp (future sparse iters),
 // random.hpp.
+//
+// Additional note: uniqueness of indices is an invariant after
+// construction and canonicalize; spmm and to_dense assume it for
+// speed and correctness. test_sparse contains explicit checks that
+// duplicate insertion is rejected or canonicalized.
 // ============================================================================
 //   - values is 1D of length nnz, same dtype as the dense equivalent.
 //   - to_dense materializes; spmm does not (it produces a dense result).
