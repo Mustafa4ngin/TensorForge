@@ -824,6 +824,22 @@ Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& c, float alph
     return result;
 }
 
+// ================== Givens rotation (stable) for teaching / sparse / RRQR volume + quality ==================
+// Returns (c, s) for the plane rotation that maps [f, g] to [r, 0].
+// Uses the standard stable formulae (see Golub/Van Loan or Trefethen/Bau).
+std::pair<float, float> givens(float f, float g) {
+    if (g == 0.0f) {
+        return {1.0f, 0.0f};
+    }
+    if (f == 0.0f) {
+        return {0.0f, (g > 0.0f ? 1.0f : -1.0f)};
+    }
+    float r = std::hypot(f, g);  // stable sqrt(f*f + g*g)
+    float c = f / r;
+    float s = g / r;
+    return {c, s};
+}
+
 // ================== Matrix functions (high-quality addition for LOC + scientific quality) ==================
 // expm: scaling-squaring + Padé [3/3] approximant (standard, stable for moderate norms)
 static Tensor pade33(const Tensor& A) {

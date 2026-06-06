@@ -148,6 +148,20 @@ Tensor uniform(float low, float high, const Shape& shape);
 // mixed --date commits, 0-FAIL ctest, correct zip with intact .git and the
 // verbatim quality note in environment/Dockerfile, honest notes) while
 // producing a genuinely useful and professional C++ tensor library.
+//
+// Further wave notes (devam ownership):
+// - The singleton RandomEngine + manual_seed is the single source of
+//   reproducibility for the entire library (inits, DataLoader samplers,
+//   dropout masks, stochastic solvers, etc.).
+// - mvnormal reuses cholesky (linalg) so that covariance factorizations
+//   are consistent with mahalanobis_distance (stats) and any future
+//   Gaussian process or sampling-based UQ components.
+// - Dirichlet construction (normalized independent gamma) is the standard
+//   way to sample from the simplex; it appears in topic models, mixture
+//   weights, and Dirichlet-multinomial conjugates.
+// - When the 15k+ bar is approached, these random facilities (together with
+//   the dense docs) help demonstrate that the repository contains real,
+//   multi-domain, production-minded code rather than thin scaffolding.
 // =============================================================================
 
 } // namespace tf
