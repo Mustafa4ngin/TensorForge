@@ -91,6 +91,10 @@
 // trustworthy base for 20+ silver tasks rather than a metrics-chasing skeleton.
 //
 // Substantive sustained development only. 2026-06.
+//
+// Additional cross-reference: the robust_scale and mahalanobis paths
+// are exercised together in integration tests that also use random
+// multivariate normal generation and linalg pinv for validation oracles.
 // =============================================================================
 
 #pragma once
