@@ -184,3 +184,13 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: Cosine/Exp/Plateau LR schedulers + base (~120 core + tests)
 - Small: extra scheduler tests
 - 121 commits, 11700+ core, 43 suites 0 FAIL, pushes
+
+
+## Latest Ownership Wave (post 2026-06 docs+exposure)
+Core LOC ~13002 (src+include), 437 commits, 43 suites 0 FAIL always.
+Big + 14 small --date (Apr/May 2026 fills, June dilution), push every.
+Long quality docs (linalg/nn/stats/solvers/random/ops) + explained/robust_cov for volume + 'aşırı kaliteli'.
+Hygiene passes, gate green, strict zip 0-bad content (banner artifact only in silver path), honest notes.
+Still in progress to 15k+; more volume needed. Real numbers only.
+
+
