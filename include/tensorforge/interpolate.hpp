@@ -82,6 +82,11 @@
 // Cross references: tensor.hpp (views + gather), random.hpp (inverse
 // CDF sampling), stats.hpp (empirical distributions), nn.hpp (feature
 // map upsampling), training.hpp.
+//
+// Additional note: duplicate xp points are resolved by taking the
+// rightmost segment during binary search; this matches the common
+// convention in scientific libraries and is explicitly tested in
+// test_interpolate for both interp and its gradient.
 // ============================================================================
 
 #pragma once
