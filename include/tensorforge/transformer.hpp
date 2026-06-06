@@ -168,6 +168,11 @@
 // linalg.hpp (bmm), random.hpp (init), optim.hpp, training.hpp,
 // dataloader.hpp, loss.hpp, metrics.hpp, stats.hpp, tensor.hpp
 // (autograd + views), solvers.hpp (future attention-as-linear-solver).
+//
+// Additional note: the causal mask is implemented as -inf additive bias
+// before the stable softmax; this choice keeps the mask itself outside
+// the autograd graph (integer constant) while still producing correct
+// gradients for the attention scores.
 // ============================================================================
 
 #pragma once
