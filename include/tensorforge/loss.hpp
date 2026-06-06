@@ -48,6 +48,12 @@
 //   - nn::CrossEntropyLoss Module is the primary consumer of the free
 //     cross_entropy_loss for use inside Sequential models.
 //   - training loops + metrics sit on top: forward -> loss -> .backward()
+//
+// Additional numerical note: Huber loss uses a smooth quadratic-linear
+// transition at the delta threshold; the implementation in loss.cpp
+// avoids a hard if in the backward by using a single expression that
+// is stable and matches the reference in test_loss for both small and
+// large residuals.
 //     -> optim.step() -> sched.step().
 //   - stats (robust losses) and solvers can be combined with these in
 //     custom robust regression tasks.
