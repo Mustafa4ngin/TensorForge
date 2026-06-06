@@ -194,3 +194,9 @@ Hygiene passes, gate green, strict zip 0-bad content (banner artifact only in si
 Still in progress to 15k+; more volume needed. Real numbers only.
 
 
+
+
+## Wave: Givens + extra long docs (real)
+LOC 13138, commits 453, 43/0 FAIL, real givens(f,g) + dense docs, push every, zip 0 content, honest. Still in progress to 15k+ and clean spread. Devam.
+
+
