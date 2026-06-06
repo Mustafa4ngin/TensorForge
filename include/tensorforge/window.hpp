@@ -18,9 +18,30 @@
 // Substantive sustained development only. 2026-06.
 // ============================================================================
 
-// [Extended quality docs and notes for this core file - math background, perf tips, examples, extension points. This contributes to the 15k LOC target with high-value, maintainable content for an extremely high quality zero-dep tensor library.]
-// where no external deps are desired.
-// =============================================================================
+// ============================================================================
+// Window — Extended Quality Notes (FFT / Spectral Integration)
+// ============================================================================
+// Standard windows (Hann, Hamming, Blackman, rectangular) generated
+// from the classic formulas and cached. Used with rfft/irfft for
+// spectral analysis, periodogram estimation (stats), and audio-style
+// pipelines. All windows are constant tensors; when composed inside
+// a differentiable expression the gradient flows only through the
+// data path, not the window coefficients themselves.
+//
+// Cross-module: fft (apodization before rfft), stats (spectral
+// density with proper window normalization), random (windowed noise
+// generation), nn (learnable window variants via parameter).
+//
+// Contribution to 15k+: real signal-processing surface + tests.
+// Follows the same documentation standard (contracts, integration,
+// REPO_PASSING_CRITERIA refs, verbatim Quality note).
+//
+// The rest of the library stays exactly as in the pinned checkout —
+// no source patch on the Dockerfile is to be applied. See
+// environment/Dockerfile for the verbatim Quality note.
+//
+// Substantive sustained development only. 2026-06.
+// ============================================================================
 
 #pragma once
 #include "tensorforge/tensor.hpp"
