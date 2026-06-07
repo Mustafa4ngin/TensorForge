@@ -52,7 +52,8 @@
 // Additional note: clip_grad_norm returns the total norm (before clipping)
 // for logging and for potential adaptive clip schedules. The implementation
 // is autograd-transparent (it does not create graph nodes for the scaling
-// itself).
+// itself). The global norm is computed over all parameters in the list
+// passed to it (typically model.parameters()).
 //
 // Integration:
 //   - Used inside test_training and example training loops together with
