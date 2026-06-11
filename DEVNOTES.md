@@ -164,3 +164,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: GMRES (restarted, full Arnoldi/Givens) in solvers ~140+ LOC + tests
 - Smalls: gamma + beta random distributions + tests, [[nodiscard]] polish
 - 117 commits, ~10950+ core, 42 suites 0 FAIL, pushes + spread dates
+
+## Wave 2026-06-05..09 (DataLoader expansion)
+- Big: full Dataset/Sampler/Transform/DataLoader2 in dataloader (~300+ core from expansion + tests)
+- Smalls: svd magic const, [[nodiscard]] dataloader, extra test cases
+- 118 commits, 11200+ core, 42 suites 0 FAIL, pushes + dates

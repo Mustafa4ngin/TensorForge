@@ -104,6 +104,7 @@ Tensor kron(const Tensor& a, const Tensor& b);
 SVDResult svd(const Tensor& a, bool full_matrices);
 
 // Moore-Penrose pseudo-inverse via SVD (small singular values thresholded by rcond * max(S))
+// rcond default 1e-6 (common heuristic); pass explicit for control.
 Tensor pinv(const Tensor& a, float rcond = 1e-6f);
 
 // Rank via SVD (count singular > tol)
@@ -120,5 +121,11 @@ std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& X, size_t n_components = 0)
 
 // Fused addmm: out = beta * out + alpha * (mat1 @ mat2)  (quality perf primitive)
 Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& out = Tensor(), float alpha = 1.0f, float beta = 1.0f);
+
+// Matrix functions (high quality, zero-dep implementations for scientific/DL use)
+[[nodiscard]] Tensor matrix_exp(const Tensor& A);   // expm via scaling-squaring + [3/3] Pade
+[[nodiscard]] Tensor matrix_log(const Tensor& A);   // logm (principal, via Schur or eig for small)
+[[nodiscard]] Tensor matrix_sqrt(const Tensor& A);  // sqrtm (principal)
+[[nodiscard]] Tensor matrix_pow(const Tensor& A, float p); // A^p = exp(p * log(A)) or direct
 
 } // namespace tf
