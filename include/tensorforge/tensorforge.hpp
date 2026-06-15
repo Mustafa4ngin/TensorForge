@@ -30,6 +30,7 @@
 #include "tensorforge/sparse.hpp"
 #include "tensorforge/transformer.hpp"
 #include "tensorforge/solvers.hpp"
+#include "tensorforge/metrics.hpp"
 #include "tensorforge/optimizer.hpp"
 #include "tensorforge/loss.hpp"
 #include "tensorforge/training.hpp"

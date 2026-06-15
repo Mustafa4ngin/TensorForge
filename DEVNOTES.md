@@ -169,3 +169,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: full Dataset/Sampler/Transform/DataLoader2 in dataloader (~300+ core from expansion + tests)
 - Smalls: svd magic const, [[nodiscard]] dataloader, extra test cases
 - 118 commits, 11200+ core, 42 suites 0 FAIL, pushes + dates
+
+## Wave 2026-06-11..13 (Linalg matrix fns)
+- Big: expm/logm/sqrtm/powm in linalg (~200 core + tests)
+- Smalls: pinv doc, [[nodiscard]], matrix smoke tests
+- 118 commits, 11500+ core, 42 suites 0 FAIL, pushes
