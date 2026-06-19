@@ -22,3 +22,4 @@ TensorForge
 tests/test_*
 !tests/test_*.cpp
 !tests/test_*.hpp
+Testing/
