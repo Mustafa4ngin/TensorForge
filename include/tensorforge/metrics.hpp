@@ -15,7 +15,7 @@ namespace metrics {
  */
 
 // Accuracy: fraction of correct predictions. Supports top-k.
-float accuracy(const Tensor& pred, const Tensor& target, int topk = 1);
+[[nodiscard]] float accuracy(const Tensor& pred, const Tensor& target, int topk = 1);
 
 // Binary or multi-class precision (macro avg for multi).
 float precision(const Tensor& pred, const Tensor& target, int num_classes = 2);
