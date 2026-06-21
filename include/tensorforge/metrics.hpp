@@ -18,7 +18,7 @@ namespace metrics {
 [[nodiscard]] float accuracy(const Tensor& pred, const Tensor& target, int topk = 1);
 
 // Binary or multi-class precision (macro avg for multi).
-float precision(const Tensor& pred, const Tensor& target, int num_classes = 2);
+[[nodiscard]] float precision(const Tensor& pred, const Tensor& target, int num_classes = 2);
 
 // Recall (macro for multi).
 float recall(const Tensor& pred, const Tensor& target, int num_classes = 2);

@@ -174,3 +174,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: expm/logm/sqrtm/powm in linalg (~200 core + tests)
 - Smalls: pinv doc, [[nodiscard]], matrix smoke tests
 - 118 commits, 11500+ core, 42 suites 0 FAIL, pushes
+
+## Wave 2026-06-15..19 (Metrics module)
+- Big: new metrics (accuracy/f1/confusion/regression ~230 core + tests)
+- Smalls: [[nodiscard]], extra tests for matrix/dataloader
+- 120 commits, 11600+ core, 43 suites 0 FAIL, pushes

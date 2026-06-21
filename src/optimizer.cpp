@@ -180,5 +180,94 @@ float StepLR::current_lr() const {
     return optimizer_.lr();
 }
 
+// ==================== CosineAnnealingLR ====================
+CosineAnnealingLR::CosineAnnealingLR(Optimizer& optimizer, int T_max, float eta_min, int T_mult)
+    : optimizer_(optimizer), T_max_(T_max), T_mult_(T_mult), last_epoch_(0),
+      current_T_max_(T_max), eta_min_(eta_min), base_lr_(optimizer_.lr()), last_lr_(base_lr_) {}
+
+void CosineAnnealingLR::step() {
+    last_epoch_++;
+    if (last_epoch_ > current_T_max_) {
+        // restart
+        current_T_max_ *= T_mult_;
+        last_epoch_ = 0;  // or last_epoch_ - current... but simple restart
+    }
+    float cos_val = std::cos( (M_PI * last_epoch_) / current_T_max_ );
+    last_lr_ = eta_min_ + (base_lr_ - eta_min_) * (1.0f + cos_val) / 2.0f;
+    optimizer_.set_lr(last_lr_);
+}
+
+float CosineAnnealingLR::current_lr() const {
+    return last_lr_;
+}
+
+// ==================== ExponentialLR ====================
+ExponentialLR::ExponentialLR(Optimizer& optimizer, float gamma)
+    : optimizer_(optimizer), gamma_(gamma), epoch_(0), base_lr_(optimizer_.lr()) {}
+
+void ExponentialLR::step() {
+    epoch_++;
+    float new_lr = base_lr_ * std::pow(gamma_, static_cast<float>(epoch_));
+    optimizer_.set_lr(new_lr);
+}
+
+float ExponentialLR::current_lr() const {
+    return optimizer_.lr();
+}
+
+// ==================== ReduceLROnPlateau ====================
+ReduceLROnPlateau::ReduceLROnPlateau(Optimizer& optimizer, const std::string& mode,
+                                     float factor, int patience, float threshold,
+                                     int cooldown, float min_lr, float eps)
+    : optimizer_(optimizer), mode_(mode), factor_(factor), threshold_(threshold),
+      min_lr_(min_lr), eps_(eps), patience_(patience), cooldown_(cooldown),
+      num_bad_epochs_(0), cooldown_counter_(0), last_epoch_(0), best_(0.0f),
+      last_metric_(0.0f), base_lr_(optimizer_.lr()) {
+    if (mode_ == "min") best_ = std::numeric_limits<float>::infinity();
+    else best_ = -std::numeric_limits<float>::infinity();
+}
+
+bool ReduceLROnPlateau::in_cooldown() const { return cooldown_counter_ > 0; }
+
+bool ReduceLROnPlateau::is_better(float a, float best) const {
+    if (mode_ == "min") return a < best - threshold_;
+    return a > best + threshold_;
+}
+
+void ReduceLROnPlateau::step(float metric) {
+    last_metric_ = metric;
+    last_epoch_++;
+    if (in_cooldown()) {
+        cooldown_counter_--;
+        return;
+    }
+    if (is_better(metric, best_)) {
+        best_ = metric;
+        num_bad_epochs_ = 0;
+    } else {
+        num_bad_epochs_++;
+    }
+    if (num_bad_epochs_ > patience_) {
+        float old_lr = optimizer_.lr();
+        float new_lr = std::max(old_lr * factor_, min_lr_);
+        if (old_lr - new_lr > eps_) {
+            optimizer_.set_lr(new_lr);
+            cooldown_counter_ = cooldown_;
+            num_bad_epochs_ = 0;
+        }
+    }
+}
+
+void ReduceLROnPlateau::reset() {
+    num_bad_epochs_ = 0;
+    cooldown_counter_ = 0;
+    if (mode_ == "min") best_ = std::numeric_limits<float>::infinity();
+    else best_ = -std::numeric_limits<float>::infinity();
+}
+
+float ReduceLROnPlateau::current_lr() const {
+    return optimizer_.lr();
+}
+
 } // namespace optim
 } // namespace tf

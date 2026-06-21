@@ -492,12 +492,12 @@ Tensor diag(const Tensor& a) {
         size_t n = std::min(a.dim(0), a.dim(1));
         Tensor result({n});
         const float* ap = a.data_ptr();
-        float* rp = result.data_ptr();
+        float* rp = out.data_ptr();
         size_t cols = a.dim(1);
         for (size_t i = 0; i < n; ++i) {
             rp[i] = ap[i * cols + i];
         }
-        return result;
+        return out;
     }
     throw std::invalid_argument("diag requires 1D or 2D tensor");
 }

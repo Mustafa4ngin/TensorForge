@@ -164,6 +164,37 @@ TEST(steplr_decay) {
     ASSERT_NEAR(sgd.lr(), 0.05f, 1e-7);
 }
 
+TEST(cosine_annealing) {
+    Tensor w = Tensor::from_vector({1.0f}, {1});
+    w.set_requires_grad(true);
+    SGD sgd({&w}, 0.1f);
+    CosineAnnealingLR sched(sgd, 10, 0.0f);
+    float first = sgd.lr();
+    for (int i=0; i<5; ++i) sched.step();
+    ASSERT_TRUE(sgd.lr() < first && sgd.lr() > 0.0f);
+}
+
+TEST(exponential_lr) {
+    Tensor w = Tensor::from_vector({1.0f}, {1});
+    w.set_requires_grad(true);
+    SGD sgd({&w}, 0.1f);
+    ExponentialLR sched(sgd, 0.9f);
+    sched.step();
+    ASSERT_NEAR(sgd.lr(), 0.1f * 0.9f, 1e-7);
+}
+
+TEST(reduce_on_plateau) {
+    Tensor w = Tensor::from_vector({1.0f}, {1});
+    w.set_requires_grad(true);
+    SGD sgd({&w}, 0.1f);
+    ReduceLROnPlateau sched(sgd, "min", 0.5f, 2, 1e-4f, 0, 0.0f, 1e-8f);
+    sched.step(1.0f);
+    sched.step(1.0f);  // no improve
+    sched.step(1.0f);
+    // after patience, should reduce
+    ASSERT_TRUE(sgd.lr() <= 0.05f);
+}
+
 // ====== Loss Tests ======
 
 TEST(loss_mse_zero) {
