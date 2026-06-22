@@ -346,3 +346,5 @@ Tensor weibull(const Tensor& shape, const Tensor& scale) {
 
 
 
+
+// Simple multivariate normal (mean + cov via Cholesky of cov if SPD, educational)

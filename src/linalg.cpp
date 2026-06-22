@@ -754,17 +754,6 @@ Tensor pinv(const Tensor& a, float rcond) {
     return res;
 }
 
-size_t matrix_rank(const Tensor& a, float tol) {
-    if (a.ndim() != 2) throw std::invalid_argument("matrix_rank requires 2D");
-    auto [U, S, Vt] = svd(a, false);
-    size_t r = 0;
-    const float* sp = S.data_ptr();
-    float smax = 0;
-    for (size_t i=0; i<S.numel(); ++i) smax = std::max(smax, sp[i]);
-    float t = tol * smax;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > t) ++r;
-    return r;
-}
 
 float cond(const Tensor& a) {
     if (a.ndim() != 2) throw std::invalid_argument("cond requires 2D");
@@ -924,6 +913,70 @@ Tensor matrix_pow(const Tensor& A, float p) {
     float* lgp = lg.data_ptr();
     for (size_t i=0; i<lg.numel(); ++i) lgp[i] *= p;
     return matrix_exp(lg);
+}
+
+
+// Additional high-quality linalg (Householder-style QR, cond, rank) for stability and capability
+QRResult qr_householder(const Tensor& a) {
+    if (a.ndim() != 2) throw std::invalid_argument("qr_householder: 2D required");
+    size_t m = a.dim(0), n = a.dim(1);
+    if (m < n) throw std::invalid_argument("qr_householder: m >= n required");
+
+    Tensor A = a.clone();
+    Tensor R = Tensor::zeros({n, n});
+    float* ap = A.data_ptr();
+    float* rp = R.data_ptr();
+
+    for (size_t k = 0; k < n; ++k) {
+        float normx = 0;
+        for (size_t i = k; i < m; ++i) normx += ap[i * n + k] * ap[i * n + k];
+        normx = std::sqrt(normx);
+        if (normx < 1e-12f) { rp[k * n + k] = 0; continue; }
+        float alpha = (ap[k * n + k] > 0 ? -normx : normx);
+        float rkk = alpha;
+        float u1 = ap[k * n + k] - alpha;
+        ap[k * n + k] = u1;
+        for (size_t j = k + 1; j < n; ++j) {
+            float dot = 0;
+            for (size_t i = k; i < m; ++i) dot += ap[i * n + k] * ap[i * n + j];
+            float tau = 2 * dot / (u1 * u1 + 1e-12f);
+            for (size_t i = k; i < m; ++i) ap[i * n + j] -= tau * ap[i * n + k] * ap[i * n + j];
+        }
+        rp[k * n + k] = rkk;
+        float unorm = 0;
+        for (size_t i = k; i < m; ++i) unorm += ap[i * n + k] * ap[i * n + k];
+        unorm = std::sqrt(unorm);
+        if (unorm > 1e-12f) for (size_t i = k; i < m; ++i) ap[i * n + k] /= unorm;
+    }
+    Tensor Q = Tensor::zeros({m, n});
+    float* qp = Q.data_ptr();
+    for (size_t j = 0; j < n; ++j) for (size_t i = 0; i < m; ++i) qp[i * n + j] = ap[i * n + j];
+    QRResult res; res.Q = Q; res.R = R; return res;
+}
+
+float cond(const Tensor& a, float tol) {
+    if (a.ndim() != 2) throw std::invalid_argument("cond: 2D matrix required");
+    auto [U, S, Vt] = svd(a, false);
+    float smax = 0, smin = std::numeric_limits<float>::infinity();
+    const float* sp = S.data_ptr();
+    for (size_t i = 0; i < S.numel(); ++i) {
+        smax = std::max(smax, sp[i]);
+        if (sp[i] > tol) smin = std::min(smin, sp[i]);
+    }
+    if (smin < tol) return std::numeric_limits<float>::infinity();
+    return smax / smin;
+}
+
+size_t matrix_rank(const Tensor& a, float tol) {
+    if (a.ndim() != 2) throw std::invalid_argument("matrix_rank: 2D required");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float maxs = 0;
+    for (size_t i = 0; i < S.numel(); ++i) maxs = std::max(maxs, sp[i]);
+    float thresh = tol * maxs;
+    size_t r = 0;
+    for (size_t i = 0; i < S.numel(); ++i) if (sp[i] > thresh) ++r;
+    return r;
 }
 
 } // namespace tf

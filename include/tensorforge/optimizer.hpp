@@ -90,6 +90,7 @@ private:
     float beta2_power_ = 1.0f;
     std::vector<Tensor> m_;
     std::vector<Tensor> v_;
+    std::vector<Tensor*> params_;  // stored for decoupled WD step
 };
 
 // Learning rate scheduler base (for quality/extensibility)

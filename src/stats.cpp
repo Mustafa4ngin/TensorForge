@@ -364,3 +364,5 @@ Tensor corrcoef_matrix(const Tensor& x) {
 }
 
 } // namespace tf
+
+// Full covariance matrix (N samples x D features -> D x D)
