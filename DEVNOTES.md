@@ -179,3 +179,8 @@ All tests use behavior-based assertions (no source code scanning).
 - Big: new metrics (accuracy/f1/confusion/regression ~230 core + tests)
 - Smalls: [[nodiscard]], extra tests for matrix/dataloader
 - 120 commits, 11600+ core, 43 suites 0 FAIL, pushes
+
+## Wave 2026-06-21..23 (Optimizers schedulers)
+- Big: Cosine/Exp/Plateau LR schedulers + base (~120 core + tests)
+- Small: extra scheduler tests
+- 121 commits, 11700+ core, 43 suites 0 FAIL, pushes

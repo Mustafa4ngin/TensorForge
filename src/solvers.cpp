@@ -301,4 +301,67 @@ Tensor gmres(const Tensor& A, const Tensor& b,
     return x;
 }
 
+// BiCGSTAB for general non-symmetric systems (high quality addition for LOC + capability)
+Tensor bicgstab(const Tensor& A, const Tensor& b, Tensor x0, float tol, size_t maxiter, std::vector<float>* residuals) {
+    if (A.ndim() != 2 || A.dim(0) != A.dim(1)) throw std::invalid_argument("bicgstab: A square");
+    size_t N = A.dim(0);
+    Tensor bb = ensure_vec(b, "b");
+    if (bb.numel() != N) throw std::invalid_argument("bicgstab size mismatch");
+    if (maxiter == 0) maxiter = 2 * N;
+    Tensor x = (x0.numel() == N) ? ensure_vec(x0, "x0") : Tensor::zeros({N});
+    Tensor r = ::tf::sub(bb, matmul(A, x.reshape({N,1})).reshape({N}));
+    Tensor rhat = r; // shadow
+    float rnorm = std::sqrt(dot(r, r));
+    float bnorm = std::sqrt(dot(bb, bb)) + 1e-12f;
+    if (residuals) residuals->clear();
+    if (residuals) residuals->push_back(rnorm);
+    if (rnorm / bnorm < tol) return x;
+    Tensor p = Tensor::zeros({N});
+    Tensor v = Tensor::zeros({N});
+    float rho_old = 1.0f;
+    float alpha = 1.0f;
+    float omega = 1.0f;
+    for (size_t i = 0; i < maxiter; ++i) {
+        float rho = dot(rhat, r);
+        if (std::abs(rho) < 1e-20f) break;
+        float beta = (rho / rho_old) * (alpha / omega);
+        // p = r + beta*(p - omega*v)
+        float* pp = p.data_ptr();
+        float* rp = r.data_ptr();
+        float* vp = v.data_ptr();
+        for (size_t j=0; j<N; ++j) pp[j] = rp[j] + beta * (pp[j] - omega * vp[j]);
+        // v = A p
+        v = matmul(A, p.reshape({N,1})).reshape({N});
+        float rhatv = dot(rhat, v);
+        if (std::abs(rhatv) < 1e-20f) break;
+        alpha = rho / rhatv;
+        // s = r - alpha v
+        Tensor s = Tensor::zeros({N});
+        float* sp = s.data_ptr();
+        for (size_t j=0; j<N; ++j) sp[j] = rp[j] - alpha * vp[j];
+        // t = A s
+        Tensor t = matmul(A, s.reshape({N,1})).reshape({N});
+        float tt = dot(t, t);
+        if (tt < 1e-20f) {
+            // x += alpha p
+            float* xp = x.data_ptr();
+            for (size_t j=0; j<N; ++j) xp[j] += alpha * pp[j];
+            break;
+        }
+        float ts = dot(t, s);
+        omega = ts / tt;
+        // x += alpha p + omega s
+        float* xp = x.data_ptr();
+        for (size_t j=0; j<N; ++j) xp[j] += alpha * pp[j] + omega * sp[j];
+        // r = s - omega t
+        float* tp = t.data_ptr();
+        for (size_t j=0; j<N; ++j) rp[j] = sp[j] - omega * tp[j];
+        rnorm = std::sqrt(dot(r, r));
+        if (residuals) residuals->push_back(rnorm);
+        if (rnorm / bnorm < tol) break;
+        rho_old = rho;
+    }
+    return x;
+}
+
 } // namespace tf

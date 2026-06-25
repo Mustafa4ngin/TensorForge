@@ -31,11 +31,11 @@ Tensor outer(const Tensor& a, const Tensor& b);
 // Dot product
 float dot(const Tensor& a, const Tensor& b);
 
-// Transpose (2D) - optional out for alloc reduction (PERF)
+// Transpose (2D)
 Tensor transpose(const Tensor& a);
 
-// Trace - optional out ptr for in-place write (PERF)
-[[nodiscard]] float trace(const Tensor& a, float* out = nullptr);
+// Trace
+float trace(const Tensor& a);
 
 // LU decomposition with partial pivoting
 // Returns (L, U, P) where PA = LU
@@ -74,7 +74,7 @@ Tensor bmm(const Tensor& a, const Tensor& b);
 Tensor cross(const Tensor& a, const Tensor& b);
 
 // Diagonal extraction
-[[nodiscard]] Tensor diag(const Tensor& a, Tensor out = Tensor());
+[[nodiscard]] Tensor diag(const Tensor& a);
 
 // QR decomposition: A = Q * R where Q is orthogonal, R is upper triangular
 struct QRResult {

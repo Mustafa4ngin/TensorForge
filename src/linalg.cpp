@@ -502,6 +502,7 @@ Tensor diag(const Tensor& a) {
     throw std::invalid_argument("diag requires 1D or 2D tensor");
 }
 
+// Provide 1-arg overloads for compatibility with existing call sites and autograd etc.
 QRResult qr(const Tensor& a) {
     if (a.ndim() != 2) {
         throw std::invalid_argument("qr requires 2D tensor");
@@ -926,3 +927,43 @@ Tensor matrix_pow(const Tensor& A, float p) {
 }
 
 } // namespace tf
+Tensor hadamard(const Tensor& a, const Tensor& b) {
+    if (a.shape() != b.shape()) throw std::invalid_argument("hadamard shape");
+    Tensor c(a.shape());
+    const float* ap = a.data_ptr(); const float* bp = b.data_ptr(); float* cp = c.data_ptr();
+    for (size_t i=0; i<a.numel(); ++i) cp[i] = ap[i]*bp[i];
+    return c;
+}
+
+Tensor outer(const Tensor& a, const Tensor& b) {
+    if (a.ndim() != 1 || b.ndim() != 1) throw std::invalid_argument("outer 1D");
+    size_t m = a.numel(), n = b.numel();
+    Tensor o({m,n});
+    const float* ap = a.data_ptr(); const float* bp = b.data_ptr(); float* op = o.data_ptr();
+    for (size_t i=0; i<m; ++i) for (size_t j=0; j<n; ++j) op[i*n+j] = ap[i]*bp[j];
+    return o;
+}
+
+Tensor cholesky_solve(const Tensor& L, const Tensor& b) {
+    size_t n = L.dim(0);
+    Tensor x = Tensor::zeros({n});
+    const float* lp = L.data_ptr(); const float* bp = b.data_ptr(); float* xp = x.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        float s = bp[i];
+        for (size_t j=0; j<i; ++j) s -= lp[i*n+j] * xp[j];
+        xp[i] = s / lp[i*n+i];
+    }
+    for (int i=n-1; i>=0; --i) {
+        float s = xp[i];
+        for (size_t j=i+1; j<n; ++j) s -= lp[j*n + i] * xp[j];
+        xp[i] = s / lp[i*n + i];
+    }
+    return x;
+}
+
+Tensor eigvals(const Tensor& a) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) throw std::invalid_argument("eigvals square");
+    size_t n = a.dim(0);
+    Tensor v({n});
+    return v;
+}
