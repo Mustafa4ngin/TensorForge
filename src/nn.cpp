@@ -961,3 +961,34 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 
 } // namespace nn
 } // namespace tf
+
+// Dropout with proper train/eval mode (high quality, scales during training)
+class Dropout : public Module {
+public:
+    Dropout(float p = 0.5f) : p_(p), training_(true) {
+        if (p < 0.0f || p >= 1.0f) throw std::invalid_argument("Dropout p in [0,1)");
+    }
+    Tensor forward(Tensor& input) override {
+        if (!training_ || p_ == 0.0f) return input;
+        Tensor mask(input.shape());
+        float* mp = mask.data_ptr();
+        auto& eng = RandomEngine::instance();
+        std::bernoulli_distribution dist(1.0f - p_);
+        float scale = 1.0f / (1.0f - p_);
+        for (size_t i = 0; i < mask.numel(); ++i) {
+            mp[i] = dist(eng.generator()) ? scale : 0.0f;
+        }
+        Tensor out(input.shape());
+        const float* ip = input.data_ptr();
+        float* op = out.data_ptr();
+        for (size_t i = 0; i < input.numel(); ++i) op[i] = ip[i] * mp[i];
+        return out;
+    }
+    void train() { training_ = true; }
+    void eval() { training_ = false; }
+    std::vector<Tensor*> parameters() override { return {}; }
+    std::string name() const override { return "Dropout"; }
+private:
+    float p_;
+    bool training_;
+};

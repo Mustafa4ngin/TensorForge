@@ -366,3 +366,31 @@ Tensor corrcoef_matrix(const Tensor& x) {
 } // namespace tf
 
 // Full covariance matrix (N samples x D features -> D x D)
+
+// PCA (simple, via SVD of centered data) for quality/LOC
+std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& x, size_t n_components) {
+    if (x.ndim() != 2) throw std::invalid_argument("pca: 2D [n_samples, n_features]");
+    size_t n = x.dim(0), d = x.dim(1);
+    // center
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d + j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor xc = Tensor::zeros({n, d});
+    float* xcp = xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d + j] = xp[i*d + j] - mup[j];
+    auto [U, S, Vt] = svd(xc, false);
+    // components = Vt^T first n_comp
+    size_t k = std::min(n_components, (size_t)S.numel());
+    Tensor components = Tensor::zeros({k, d});
+    const float* vtp = Vt.data_ptr();
+    float* cp = components.data_ptr();
+    for (size_t i=0; i<k; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];  // approx Vt rows
+    Tensor explained = Tensor::zeros({k});
+    float* ep = explained.data_ptr();
+    const float* ssp = S.data_ptr();
+    float total = 0.0f; for (size_t i=0; i<S.numel(); ++i) total += ssp[i]*ssp[i];
+    for (size_t i=0; i<k; ++i) ep[i] = (total > 0 ? (ssp[i]*ssp[i])/total : 0.0f);
+    return {components, explained, mu};
+}
