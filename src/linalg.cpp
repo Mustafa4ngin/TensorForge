@@ -979,6 +979,12 @@ size_t matrix_rank(const Tensor& a, float tol) {
     return r;
 }
 
+
+Tensor thin_qr(const Tensor& a) {
+    auto res = qr_householder(a);
+    return res.Q;
+}
+
 } // namespace tf
 
 // Additional matrix utils for quality/LOC (full thin QR post-process, improved rank)

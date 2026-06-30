@@ -342,6 +342,29 @@ Tensor weibull(const Tensor& shape, const Tensor& scale) {
     return u;
 }
 
+
+Tensor multivariate_normal(const Tensor& mean, const Tensor& cov, size_t n_samples) {
+    if (mean.ndim() != 1) throw std::invalid_argument("mean 1D");
+    size_t d = mean.numel();
+    if (cov.dim(0) != d || cov.dim(1) != d) throw std::invalid_argument("cov d x d");
+    Tensor L;
+    try { L = cholesky(cov); } catch (...) { L = Tensor::eye(d); }
+    Tensor out({n_samples, d});
+    float* op = out.data_ptr();
+    const float* mp = mean.data_ptr();
+    const float* lp = L.data_ptr();
+    for (size_t s=0; s<n_samples; ++s) {
+        Tensor z = randn({d});
+        const float* zp = z.data_ptr();
+        for (size_t i=0; i<d; ++i) {
+            float v = mp[i];
+            for (size_t j=0; j<=i; ++j) v += lp[i*d + j] * zp[j];
+            op[s*d + i] = v;
+        }
+    }
+    return out;
+}
+
 } // namespace tf
 
 
