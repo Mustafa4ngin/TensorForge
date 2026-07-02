@@ -1004,3 +1004,12 @@ size_t numerical_rank(const Tensor& a, float rel_tol) {
     for (size_t i=0; i<S.numel(); ++i) if (sp[i] > thresh) ++r;
     return r;
 }
+Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float s0 = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
+    return Tensor({(float)r});
+}
