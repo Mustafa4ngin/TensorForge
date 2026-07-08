@@ -394,3 +394,32 @@ Tensor multivariate_normal(const Tensor& mean, const Tensor& cov, size_t n_sampl
     }
     return out;
 }
+Tensor log_normal(const Tensor& mu, const Tensor& sigma, size_t n) {
+    if (mu.numel() != sigma.numel()) throw std::invalid_argument("mu sigma match");
+    Tensor z = randn({n});
+    Tensor out({n});
+    const float* mup = mu.data_ptr();
+    const float* sigp = sigma.data_ptr();
+    float* op = out.data_ptr();
+    const float* zp = z.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        float s = sigp[i % sigma.numel()];
+        op[i] = std::exp(mup[i % mu.numel()] + s * zp[i]);
+    }
+    return out;
+}
+Tensor weibull_sample(const Tensor& shape, const Tensor& scale, size_t n) {
+    if (shape.numel() != scale.numel()) throw std::invalid_argument("shape scale match");
+    Tensor u = uniform(0.0f, 1.0f, {n});
+    Tensor out({n});
+    const float* sp = shape.data_ptr();
+    const float* scp = scale.data_ptr();
+    float* op = out.data_ptr();
+    const float* up = u.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        float k = sp[i % shape.numel()];
+        float lam = scp[i % scale.numel()];
+        op[i] = lam * std::pow(-std::log(1.0f - up[i] + 1e-12f), 1.0f / k);
+    }
+    return out;
+}

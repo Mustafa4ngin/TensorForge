@@ -1041,3 +1041,21 @@ Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
     for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
     return Tensor({(float)r});
 }
+Tensor svd_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("svd_rank 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float s0 = sp[0] > 0 ? sp[0] : 1.0f;
+    size_t r = 0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
+    return Tensor({(float)r});
+}
+Tensor matrix_condition(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("cond 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float sm = sp[0];
+    float smin = sm;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol) smin = std::min(smin, sp[i]);
+    return Tensor({sm / (smin + 1e-12f)});
+}

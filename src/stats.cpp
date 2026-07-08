@@ -440,3 +440,21 @@ Tensor pca_components(const Tensor& x, size_t k=2) {
     for (size_t i=0; i<k && i<d; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];
     return comp;
 }
+float explained_variance_ratio(const Tensor& x, size_t k) {
+    if (x.ndim() != 2) throw std::invalid_argument("var 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d+j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor xc({n,d});
+    float* xcp = xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d+j] = xp[i*d+j] - mup[j];
+    auto [U,S,Vt] = svd(xc, false);
+    const float* sp = S.data_ptr();
+    float tot = 0; for (size_t i=0; i<S.numel(); ++i) tot += sp[i]*sp[i];
+    float cum = 0;
+    for (size_t i=0; i<k && i<S.numel(); ++i) cum += sp[i]*sp[i];
+    return cum / (tot + 1e-12f);
+}

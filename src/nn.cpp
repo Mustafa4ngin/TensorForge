@@ -960,27 +960,5 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 }
 
 } // namespace nn
-
-Tensor gelu(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i=0; i<x.numel(); ++i) {
-        float v = xp[i];
-        yp[i] = 0.5f * v * (1.0f + std::tanh(0.79788456f * (v + 0.044715f * v * v * v)));
-    }
-    return y;
-}
-
 } // namespace tf
 
-Tensor gelu(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i=0; i<x.numel(); ++i) {
-        float v = xp[i];
-        yp[i] = 0.5f * v * (1.0f + std::tanh(0.79788456f * (v + 0.044715f * v * v * v)));
-    }
-    return y;
-}
