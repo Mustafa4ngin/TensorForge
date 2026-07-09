@@ -962,3 +962,17 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 } // namespace nn
 } // namespace tf
 
+Tensor relu(const Tensor& x) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = std::max(0.0f, xp[i]);
+    return y;
+}
+Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = xp[i] > 0 ? xp[i] : alpha * xp[i];
+    return y;
+}

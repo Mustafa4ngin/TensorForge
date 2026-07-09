@@ -391,6 +391,26 @@ std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& x, size_t n_components) {
     return {components, explained, mu};
 }
 
+
+Tensor pca_components(const Tensor& x, size_t k=2) {
+    if (x.ndim() != 2) throw std::invalid_argument("pca 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d+j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor xc({n,d});
+    float* xcp = xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d+j] = xp[i*d+j] - mup[j];
+    auto [U,S,Vt] = svd(xc, false);
+    Tensor comp({k, d});
+    const float* vtp = Vt.data_ptr();
+    float* cp = comp.data_ptr();
+    for (size_t i=0; i<k && i<d; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];
+    return comp;
+}
+
 } // namespace tf
 
 // Full covariance matrix (N samples x D features -> D x D)
@@ -457,4 +477,19 @@ float explained_variance_ratio(const Tensor& x, size_t k) {
     float cum = 0;
     for (size_t i=0; i<k && i<S.numel(); ++i) cum += sp[i]*sp[i];
     return cum / (tot + 1e-12f);
+}
+Tensor corr_matrix(const Tensor& x) {
+    Tensor cov = covariance_matrix(x);
+    size_t d = cov.dim(0);
+    const float* cp = cov.data_ptr();
+    Tensor r({d,d});
+    float* rp = r.data_ptr();
+    for (size_t i=0; i<d; ++i) {
+        float si = std::sqrt(std::max(cp[i*d+i], 1e-12f));
+        for (size_t j=0; j<d; ++j) {
+            float sj = std::sqrt(std::max(cp[j*d+j], 1e-12f));
+            rp[i*d+j] = cp[i*d+j] / (si * sj + 1e-12f);
+        }
+    }
+    return r;
 }

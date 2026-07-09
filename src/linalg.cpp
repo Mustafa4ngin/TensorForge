@@ -1013,6 +1013,34 @@ Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
     return Tensor({(float)r});
 }
 
+
+Tensor thin_qr(const Tensor& a) {
+    auto res = qr_householder(a);
+    return res.Q;
+}
+
+size_t numerical_rank(const Tensor& a, float rel_tol) {
+    if (a.ndim() != 2) throw std::invalid_argument("numerical_rank: 2D");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float smax = 0.0f;
+    for (size_t i=0; i<S.numel(); ++i) smax = std::max(smax, sp[i]);
+    float thresh = rel_tol * smax;
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > thresh) ++r;
+    return r;
+}
+
+Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float s0 = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
+    return Tensor({(float)r});
+}
+
 } // namespace tf
 
 // Additional matrix utils for quality/LOC (full thin QR post-process, improved rank)
@@ -1058,4 +1086,22 @@ Tensor matrix_condition(const Tensor& a, float tol=1e-6f) {
     float smin = sm;
     for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol) smin = std::min(smin, sp[i]);
     return Tensor({sm / (smin + 1e-12f)});
+}
+Tensor full_svd_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("rank 2D");
+    auto [U,S,Vt] = svd(a, true);
+    const float* sp = S.data_ptr();
+    float smax = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
+    return Tensor({(float)r});
+}
+Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("pinv_rank 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float smax = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
+    return Tensor({(float)r});
 }
