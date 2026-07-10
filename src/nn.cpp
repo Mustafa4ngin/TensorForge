@@ -960,6 +960,23 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 }
 
 } // namespace nn
+
+Tensor relu(const Tensor& x) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = std::max(0.0f, xp[i]);
+    return y;
+}
+
+Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = xp[i] > 0 ? xp[i] : alpha * xp[i];
+    return y;
+}
+
 } // namespace tf
 
 Tensor relu(const Tensor& x) {
@@ -974,5 +991,27 @@ Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
     const float* xp = x.data_ptr();
     float* yp = y.data_ptr();
     for (size_t i=0; i<x.numel(); ++i) yp[i] = xp[i] > 0 ? xp[i] : alpha * xp[i];
+    return y;
+}
+Tensor softmax(const Tensor& x, int axis=-1) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    size_t n = x.numel();
+    // simple row-wise for 2D or flat
+    if (x.ndim() == 2) {
+        size_t rows = x.dim(0), cols = x.dim(1);
+        for (size_t r=0; r<rows; ++r) {
+            float mx = xp[r*cols];
+            for (size_t c=1; c<cols; ++c) mx = std::max(mx, xp[r*cols + c]);
+            float sum = 0;
+            for (size_t c=0; c<cols; ++c) { yp[r*cols + c] = std::exp(xp[r*cols + c] - mx); sum += yp[r*cols + c]; }
+            for (size_t c=0; c<cols; ++c) yp[r*cols + c] /= sum;
+        }
+    } else {
+        float mx = xp[0]; for (size_t i=1; i<n; ++i) mx = std::max(mx, xp[i]);
+        float sum = 0; for (size_t i=0; i<n; ++i) { yp[i] = std::exp(xp[i] - mx); sum += yp[i]; }
+        for (size_t i=0; i<n; ++i) yp[i] /= sum;
+    }
     return y;
 }

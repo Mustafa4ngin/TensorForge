@@ -1041,6 +1041,62 @@ Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
     return Tensor({(float)r});
 }
 
+
+Tensor thin_qr(const Tensor& a) {
+    auto res = qr_householder(a);
+    return res.Q;
+}
+
+Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
+    auto [U, S, Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float s0 = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
+    return Tensor({(float)r});
+}
+
+Tensor svd_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("svd_rank 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float s0 = sp[0] > 0 ? sp[0] : 1.0f;
+    size_t r = 0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
+    return Tensor({(float)r});
+}
+
+Tensor matrix_condition(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("cond 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float sm = sp[0];
+    float smin = sm;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol) smin = std::min(smin, sp[i]);
+    return Tensor({sm / (smin + 1e-12f)});
+}
+
+Tensor full_svd_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("rank 2D");
+    auto [U,S,Vt] = svd(a, true);
+    const float* sp = S.data_ptr();
+    float smax = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
+    return Tensor({(float)r});
+}
+
+Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("pinv_rank 2D");
+    auto [U,S,Vt] = svd(a, false);
+    const float* sp = S.data_ptr();
+    float smax = sp[0];
+    size_t r=0;
+    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
+    return Tensor({(float)r});
+}
+
 } // namespace tf
 
 // Additional matrix utils for quality/LOC (full thin QR post-process, improved rank)
@@ -1104,4 +1160,24 @@ Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
     size_t r=0;
     for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
     return Tensor({(float)r});
+}
+Tensor cholesky_rank(const Tensor& a, float tol=1e-6f) {
+    if (a.ndim() != 2) throw std::invalid_argument("cholesky_rank 2D");
+    size_t n = a.dim(0);
+    Tensor L = Tensor::zeros({n,n});
+    const float* ap = a.data_ptr();
+    float* lp = L.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        for (size_t j=0; j<=i; ++j) {
+            float s = ap[i*n + j];
+            for (size_t k=0; k<j; ++k) s -= lp[i*n + k] * lp[j*n + k];
+            if (i==j) {
+                if (s <= tol) return Tensor({0.0f});
+                lp[i*n + i] = std::sqrt(s);
+            } else {
+                lp[i*n + j] = s / lp[j*n + j];
+            }
+        }
+    }
+    return Tensor({(float)n});
 }

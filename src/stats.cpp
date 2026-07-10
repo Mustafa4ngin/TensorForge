@@ -411,6 +411,69 @@ Tensor pca_components(const Tensor& x, size_t k=2) {
     return comp;
 }
 
+
+Tensor pca_components(const Tensor& x, size_t k=2) {
+    if (x.ndim() != 2) throw std::invalid_argument("pca 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d+j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor xc({n,d});
+    float* xcp = xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d+j] = xp[i*d+j] - mup[j];
+    auto [U,S,Vt] = svd(xc, false);
+    Tensor comp({k, d});
+    const float* vtp = Vt.data_ptr();
+    float* cp = comp.data_ptr();
+    for (size_t i=0; i<k && i<d; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];
+    return comp;
+}
+
+Tensor corr_matrix(const Tensor& x) {
+    Tensor cov = covariance_matrix(x);
+    size_t d = cov.dim(0);
+    const float* cp = cov.data_ptr();
+    Tensor r({d,d});
+    float* rp = r.data_ptr();
+    for (size_t i=0; i<d; ++i) {
+        float si = std::sqrt(std::max(cp[i*d+i], 1e-12f));
+        for (size_t j=0; j<d; ++j) {
+            float sj = std::sqrt(std::max(cp[j*d+j], 1e-12f));
+            rp[i*d+j] = cp[i*d+j] / (si * sj + 1e-12f);
+        }
+    }
+    return r;
+}
+
+std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& x, size_t n_components) {
+    if (x.ndim() != 2) throw std::invalid_argument("pca: 2D [n_samples, n_features]");
+    size_t n = x.dim(0), d = x.dim(1);
+    // center
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d + j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor xc = Tensor::zeros({n, d});
+    float* xcp = xc.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d + j] = xp[i*d + j] - mup[j];
+    auto [U, S, Vt] = svd(xc, false);
+    // components = Vt^T first n_comp
+    size_t k = std::min(n_components, (size_t)S.numel());
+    Tensor components = Tensor::zeros({k, d});
+    const float* vtp = Vt.data_ptr();
+    float* cp = components.data_ptr();
+    for (size_t i=0; i<k; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];  // approx Vt rows
+    Tensor explained = Tensor::zeros({k});
+    float* ep = explained.data_ptr();
+    const float* ssp = S.data_ptr();
+    float total = 0.0f; for (size_t i=0; i<S.numel(); ++i) total += ssp[i]*ssp[i];
+    for (size_t i=0; i<k; ++i) ep[i] = (total > 0 ? (ssp[i]*ssp[i])/total : 0.0f);
+    return {components, explained, mu};
+}
+
 } // namespace tf
 
 // Full covariance matrix (N samples x D features -> D x D)
@@ -492,4 +555,32 @@ Tensor corr_matrix(const Tensor& x) {
         }
     }
     return r;
+}
+Tensor kurtosis_matrix(const Tensor& x) {
+    if (x.ndim() != 2) throw std::invalid_argument("kurt 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor mu = Tensor::zeros({d});
+    const float* xp = x.data_ptr();
+    float* mup = mu.data_ptr();
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d + j];
+    for (size_t j=0; j<d; ++j) mup[j] /= n;
+    Tensor m2 = Tensor::zeros({d});
+    Tensor m4 = Tensor::zeros({d});
+    float* m2p = m2.data_ptr();
+    float* m4p = m4.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        for (size_t j=0; j<d; ++j) {
+            float dev = xp[i*d + j] - mup[j];
+            float d2 = dev*dev;
+            m2p[j] += d2;
+            m4p[j] += d2*d2;
+        }
+    }
+    Tensor k({d});
+    float* kp = k.data_ptr();
+    for (size_t j=0; j<d; ++j) {
+        float var = m2p[j] / n;
+        kp[j] = (m4p[j] / n) / (var*var + 1e-12f) - 3.0f;
+    }
+    return k;
 }
