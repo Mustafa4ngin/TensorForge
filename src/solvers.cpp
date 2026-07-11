@@ -538,3 +538,19 @@ Tensor chebyshev(const Tensor& A, const Tensor& b, float lambda_min=0.1f, float 
     }
     return x;
 }
+Tensor sor(const Tensor& A, const Tensor& b, float omega=1.2f, float tol=1e-6f, size_t maxit=100) {
+    size_t n = A.dim(0);
+    Tensor x = Tensor::zeros({n});
+    for (size_t it=0; it<maxit; ++it) {
+        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
+        float rn = 0; const float* rp = r.data_ptr();
+        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
+        if (std::sqrt(rn) < tol) break;
+        for (size_t i=0; i<n; ++i) {
+            float s = b.data_ptr()[i];
+            for (size_t j=0; j<n; ++j) s -= A.data_ptr()[i*n + j] * x.data_ptr()[j];
+            x.data_ptr()[i] += omega * s / A.data_ptr()[i*n + i];
+        }
+    }
+    return x;
+}

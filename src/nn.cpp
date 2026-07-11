@@ -1015,3 +1015,17 @@ Tensor softmax(const Tensor& x, int axis=-1) {
     }
     return y;
 }
+Tensor tanh(const Tensor& x) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = std::tanh(xp[i]);
+    return y;
+}
+Tensor sigmoid(const Tensor& x) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i=0; i<x.numel(); ++i) yp[i] = 1.0f / (1.0f + std::exp(-xp[i]));
+    return y;
+}

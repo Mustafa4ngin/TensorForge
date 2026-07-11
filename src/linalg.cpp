@@ -1181,3 +1181,25 @@ Tensor cholesky_rank(const Tensor& a, float tol=1e-6f) {
     }
     return Tensor({(float)n});
 }
+Tensor eig_power(const Tensor& a, size_t iters=20) {
+    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) throw std::invalid_argument("eig_power square");
+    size_t n = a.dim(0);
+    Tensor v = Tensor::ones({n});
+    float* vp = v.data_ptr();
+    const float* ap = a.data_ptr();
+    for (size_t iter=0; iter<iters; ++iter) {
+        Tensor w = Tensor::zeros({n});
+        float* wp = w.data_ptr();
+        for (size_t i=0; i<n; ++i) for (size_t j=0; j<n; ++j) wp[i] += ap[i*n + j] * vp[j];
+        float norm = 0; for (size_t i=0; i<n; ++i) norm += wp[i]*wp[i];
+        norm = std::sqrt(norm) + 1e-12f;
+        for (size_t i=0; i<n; ++i) vp[i] = wp[i] / norm;
+    }
+    float lambda = 0;
+    for (size_t i=0; i<n; ++i) for (size_t j=0; j<n; ++j) lambda += vp[i] * ap[i*n + j] * vp[j];
+    Tensor res({n});
+    float* rp = res.data_ptr();
+    rp[0] = lambda;
+    for (size_t i=1; i<n; ++i) rp[i] = 0.0f;
+    return res;
+}

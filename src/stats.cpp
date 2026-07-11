@@ -584,3 +584,15 @@ Tensor kurtosis_matrix(const Tensor& x) {
     }
     return k;
 }
+float skewness(const Tensor& a) {
+    size_t n = a.numel();
+    if (n == 0) return 0.0f;
+    const float* p = a.data_ptr();
+    float m = 0, v = 0, s = 0;
+    for (size_t i=0; i<n; ++i) m += p[i];
+    m /= n;
+    for (size_t i=0; i<n; ++i) { float d = p[i]-m; v += d*d; s += d*d*d; }
+    v /= n;
+    float sig = std::sqrt(v);
+    return (sig > 0 ? (s / n) / (sig*sig*sig) : 0.0f);
+}
