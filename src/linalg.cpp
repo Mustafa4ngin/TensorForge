@@ -985,12 +985,6 @@ Tensor thin_qr(const Tensor& a) {
     return res.Q;
 }
 
-
-Tensor thin_qr(const Tensor& a) {
-    auto res = qr_householder(a);
-    return res.Q;
-}
-
 size_t numerical_rank(const Tensor& a, float rel_tol) {
     if (a.ndim() != 2) throw std::invalid_argument("numerical_rank: 2D");
     auto [U, S, Vt] = svd(a, false);
@@ -1003,58 +997,14 @@ size_t numerical_rank(const Tensor& a, float rel_tol) {
     return r;
 }
 
-Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
+size_t improved_rank(const Tensor& a, float tol) {
     if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
     auto [U, S, Vt] = svd(a, false);
     const float* sp = S.data_ptr();
     float s0 = sp[0];
     size_t r=0;
     for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
-    return Tensor({(float)r});
-}
-
-
-Tensor thin_qr(const Tensor& a) {
-    auto res = qr_householder(a);
-    return res.Q;
-}
-
-size_t numerical_rank(const Tensor& a, float rel_tol) {
-    if (a.ndim() != 2) throw std::invalid_argument("numerical_rank: 2D");
-    auto [U, S, Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float smax = 0.0f;
-    for (size_t i=0; i<S.numel(); ++i) smax = std::max(smax, sp[i]);
-    float thresh = rel_tol * smax;
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > thresh) ++r;
     return r;
-}
-
-Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
-    auto [U, S, Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float s0 = sp[0];
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
-    return Tensor({(float)r});
-}
-
-
-Tensor thin_qr(const Tensor& a) {
-    auto res = qr_householder(a);
-    return res.Q;
-}
-
-Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
-    auto [U, S, Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float s0 = sp[0];
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
-    return Tensor({(float)r});
 }
 
 Tensor svd_rank(const Tensor& a, float tol=1e-6f) {
@@ -1098,108 +1048,3 @@ Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
 }
 
 } // namespace tf
-
-// Additional matrix utils for quality/LOC (full thin QR post-process, improved rank)
-Tensor thin_qr(const Tensor& a) {
-    auto res = qr_householder(a);
-    return res.Q;
-}
-
-size_t numerical_rank(const Tensor& a, float rel_tol) {
-    if (a.ndim() != 2) throw std::invalid_argument("numerical_rank: 2D");
-    auto [U, S, Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float smax = 0.0f;
-    for (size_t i=0; i<S.numel(); ++i) smax = std::max(smax, sp[i]);
-    float thresh = rel_tol * smax;
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > thresh) ++r;
-    return r;
-}
-Tensor improved_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("improved_rank 2D");
-    auto [U, S, Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float s0 = sp[0];
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
-    return Tensor({(float)r});
-}
-Tensor svd_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("svd_rank 2D");
-    auto [U,S,Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float s0 = sp[0] > 0 ? sp[0] : 1.0f;
-    size_t r = 0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol * s0) ++r;
-    return Tensor({(float)r});
-}
-Tensor matrix_condition(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("cond 2D");
-    auto [U,S,Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float sm = sp[0];
-    float smin = sm;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol) smin = std::min(smin, sp[i]);
-    return Tensor({sm / (smin + 1e-12f)});
-}
-Tensor full_svd_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("rank 2D");
-    auto [U,S,Vt] = svd(a, true);
-    const float* sp = S.data_ptr();
-    float smax = sp[0];
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
-    return Tensor({(float)r});
-}
-Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("pinv_rank 2D");
-    auto [U,S,Vt] = svd(a, false);
-    const float* sp = S.data_ptr();
-    float smax = sp[0];
-    size_t r=0;
-    for (size_t i=0; i<S.numel(); ++i) if (sp[i] > tol*smax) ++r;
-    return Tensor({(float)r});
-}
-Tensor cholesky_rank(const Tensor& a, float tol=1e-6f) {
-    if (a.ndim() != 2) throw std::invalid_argument("cholesky_rank 2D");
-    size_t n = a.dim(0);
-    Tensor L = Tensor::zeros({n,n});
-    const float* ap = a.data_ptr();
-    float* lp = L.data_ptr();
-    for (size_t i=0; i<n; ++i) {
-        for (size_t j=0; j<=i; ++j) {
-            float s = ap[i*n + j];
-            for (size_t k=0; k<j; ++k) s -= lp[i*n + k] * lp[j*n + k];
-            if (i==j) {
-                if (s <= tol) return Tensor({0.0f});
-                lp[i*n + i] = std::sqrt(s);
-            } else {
-                lp[i*n + j] = s / lp[j*n + j];
-            }
-        }
-    }
-    return Tensor({(float)n});
-}
-Tensor eig_power(const Tensor& a, size_t iters=20) {
-    if (a.ndim() != 2 || a.dim(0) != a.dim(1)) throw std::invalid_argument("eig_power square");
-    size_t n = a.dim(0);
-    Tensor v = Tensor::ones({n});
-    float* vp = v.data_ptr();
-    const float* ap = a.data_ptr();
-    for (size_t iter=0; iter<iters; ++iter) {
-        Tensor w = Tensor::zeros({n});
-        float* wp = w.data_ptr();
-        for (size_t i=0; i<n; ++i) for (size_t j=0; j<n; ++j) wp[i] += ap[i*n + j] * vp[j];
-        float norm = 0; for (size_t i=0; i<n; ++i) norm += wp[i]*wp[i];
-        norm = std::sqrt(norm) + 1e-12f;
-        for (size_t i=0; i<n; ++i) vp[i] = wp[i] / norm;
-    }
-    float lambda = 0;
-    for (size_t i=0; i<n; ++i) for (size_t j=0; j<n; ++j) lambda += vp[i] * ap[i*n + j] * vp[j];
-    Tensor res({n});
-    float* rp = res.data_ptr();
-    rp[0] = lambda;
-    for (size_t i=1; i<n; ++i) rp[i] = 0.0f;
-    return res;
-}

@@ -969,7 +969,7 @@ Tensor relu(const Tensor& x) {
     return y;
 }
 
-Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
+Tensor leaky_relu(const Tensor& x, float alpha) {
     Tensor y(x.shape());
     const float* xp = x.data_ptr();
     float* yp = y.data_ptr();
@@ -977,28 +977,11 @@ Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
     return y;
 }
 
-} // namespace tf
-
-Tensor relu(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i=0; i<x.numel(); ++i) yp[i] = std::max(0.0f, xp[i]);
-    return y;
-}
-Tensor leaky_relu(const Tensor& x, float alpha=0.01f) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i=0; i<x.numel(); ++i) yp[i] = xp[i] > 0 ? xp[i] : alpha * xp[i];
-    return y;
-}
-Tensor softmax(const Tensor& x, int axis=-1) {
+Tensor softmax(const Tensor& x, int axis) {
     Tensor y(x.shape());
     const float* xp = x.data_ptr();
     float* yp = y.data_ptr();
     size_t n = x.numel();
-    // simple row-wise for 2D or flat
     if (x.ndim() == 2) {
         size_t rows = x.dim(0), cols = x.dim(1);
         for (size_t r=0; r<rows; ++r) {
@@ -1015,6 +998,7 @@ Tensor softmax(const Tensor& x, int axis=-1) {
     }
     return y;
 }
+
 Tensor tanh(const Tensor& x) {
     Tensor y(x.shape());
     const float* xp = x.data_ptr();
@@ -1022,6 +1006,7 @@ Tensor tanh(const Tensor& x) {
     for (size_t i=0; i<x.numel(); ++i) yp[i] = std::tanh(xp[i]);
     return y;
 }
+
 Tensor sigmoid(const Tensor& x) {
     Tensor y(x.shape());
     const float* xp = x.data_ptr();
@@ -1029,3 +1014,5 @@ Tensor sigmoid(const Tensor& x) {
     for (size_t i=0; i<x.numel(); ++i) yp[i] = 1.0f / (1.0f + std::exp(-xp[i]));
     return y;
 }
+
+} // namespace tf
