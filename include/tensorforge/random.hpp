@@ -65,4 +65,7 @@ Tensor gamma(const Tensor& shape, const Tensor& scale = Tensor());
 // Beta(alpha, beta) via gamma(alpha) / (gamma(alpha) + gamma(beta)) for alpha,beta > 0.
 Tensor beta(const Tensor& alpha, const Tensor& beta_param);
 
+// Uniform tensor factory [low, high) for given shape (high quality, uses RandomEngine for reproducibility).
+Tensor uniform(float low, float high, const Shape& shape);
+
 } // namespace tf

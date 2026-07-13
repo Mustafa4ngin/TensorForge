@@ -1015,4 +1015,23 @@ Tensor sigmoid(const Tensor& x) {
     return y;
 }
 
+Tensor softplus(const Tensor& x, float beta = 1.0f) {
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i = 0; i < x.numel(); ++i) yp[i] = std::log1p(std::exp(beta * xp[i])) / beta;
+    return y;
+}
+
+Tensor mish(const Tensor& x) {
+    // mish(x) = x * tanh(softplus(x))
+    Tensor sp = softplus(x);
+    Tensor y(x.shape());
+    const float* xp = x.data_ptr();
+    const float* spp = sp.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i = 0; i < x.numel(); ++i) yp[i] = xp[i] * std::tanh(spp[i]);
+    return y;
+}
+
 } // namespace tf

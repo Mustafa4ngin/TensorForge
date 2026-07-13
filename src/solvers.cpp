@@ -378,20 +378,6 @@ Tensor lsqr(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6
     return cg(AtA, Atb, x, tol, maxiter);
 }
 
-
-Tensor lsqr(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6f) {
-    // Simple LSQR-like for overdetermined (educational quality addition)
-    if (A.ndim() != 2) throw std::invalid_argument("A 2D");
-    size_t m = A.dim(0), n = A.dim(1);
-    Tensor x = Tensor::zeros({n});
-    // placeholder: use normal eq for small (real LSQR would use Golub-Kahan)
-    Tensor At = transpose(A);
-    Tensor AtA = matmul(At, A);
-    Tensor Atb = matmul(At, b.reshape({m,1})).reshape({n});
-    // simple CG on normal eq (reuse cg if available)
-    return cg(AtA, Atb, x, tol, maxiter);
-}
-
 Tensor richardson(const Tensor& A, const Tensor& b, float omega=0.5f, size_t maxit=50, float tol=1e-6f) {
     size_t n = A.dim(0);
     Tensor x = Tensor::zeros({n});
@@ -415,20 +401,6 @@ Tensor stationary_iter(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t
         x = add(x, mul(r, 0.1f));
     }
     return x;
-}
-
-
-Tensor lsqr(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6f) {
-    // Simple LSQR-like for overdetermined (educational quality addition)
-    if (A.ndim() != 2) throw std::invalid_argument("A 2D");
-    size_t m = A.dim(0), n = A.dim(1);
-    Tensor x = Tensor::zeros({n});
-    // placeholder: use normal eq for small (real LSQR would use Golub-Kahan)
-    Tensor At = transpose(A);
-    Tensor AtA = matmul(At, A);
-    Tensor Atb = matmul(At, b.reshape({m,1})).reshape({n});
-    // simple CG on normal eq (reuse cg if available)
-    return cg(AtA, Atb, x, tol, maxiter);
 }
 
 Tensor richardson(const Tensor& A, const Tensor& b, float omega=0.5f, size_t maxit=50, float tol=1e-6f) {
@@ -470,87 +442,4 @@ Tensor jacobi(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=10
 }
 
 } // namespace tf
-Tensor lsqr(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6f) {
-    // Simple LSQR-like for overdetermined (educational quality addition)
-    if (A.ndim() != 2) throw std::invalid_argument("A 2D");
-    size_t m = A.dim(0), n = A.dim(1);
-    Tensor x = Tensor::zeros({n});
-    // placeholder: use normal eq for small (real LSQR would use Golub-Kahan)
-    Tensor At = transpose(A);
-    Tensor AtA = matmul(At, A);
-    Tensor Atb = matmul(At, b.reshape({m,1})).reshape({n});
-    // simple CG on normal eq (reuse cg if available)
-    return cg(AtA, Atb, x, tol, maxiter);
-}
-Tensor richardson(const Tensor& A, const Tensor& b, float omega=0.5f, size_t maxit=50, float tol=1e-6f) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; for (size_t i=0; i<n; ++i) rn += r.data_ptr()[i]*r.data_ptr()[i];
-        if (std::sqrt(rn) < tol) break;
-        x = add(x, mul(r, omega));
-    }
-    return x;
-}
-Tensor stationary_iter(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=100) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; const float* rp = r.data_ptr();
-        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
-        if (std::sqrt(rn) < tol) break;
-        x = add(x, mul(r, 0.1f));
-    }
-    return x;
-}
-Tensor jacobi(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=100) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; const float* rp = r.data_ptr();
-        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
-        if (std::sqrt(rn) < tol) break;
-        x = add(x, mul(r, 0.5f));
-    }
-    return x;
-}
-Tensor chebyshev(const Tensor& A, const Tensor& b, float lambda_min=0.1f, float lambda_max=10.0f, size_t maxit=50, float tol=1e-6f) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-    Tensor p = r;
-    float d = (lambda_max + lambda_min) / 2.0f;
-    float c = (lambda_max - lambda_min) / 2.0f;
-    for (size_t it=0; it<maxit; ++it) {
-        float rn = 0; const float* rp = r.data_ptr();
-        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
-        if (std::sqrt(rn) < tol) break;
-        Tensor Ap = matmul(A, p.reshape({n,1})).reshape({n});
-        float alpha = 2.0f / (2.0f * d - (it > 0 ? 2.0f * c * c / (2.0f * d - alpha) : 0)); // simplified
-        x = add(x, mul(p, alpha));
-        Tensor rnew = sub(r, mul(Ap, alpha));
-        float beta = (std::sqrt( (it>0 ? c*c : 0) ) / (2.0f * d - alpha) ); // approx
-        p = add(rnew, mul(p, beta));
-        r = rnew;
-    }
-    return x;
-}
-Tensor sor(const Tensor& A, const Tensor& b, float omega=1.2f, float tol=1e-6f, size_t maxit=100) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; const float* rp = r.data_ptr();
-        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
-        if (std::sqrt(rn) < tol) break;
-        for (size_t i=0; i<n; ++i) {
-            float s = b.data_ptr()[i];
-            for (size_t j=0; j<n; ++j) s -= A.data_ptr()[i*n + j] * x.data_ptr()[j];
-            x.data_ptr()[i] += omega * s / A.data_ptr()[i*n + i];
-        }
-    }
-    return x;
-}
+

@@ -128,6 +128,12 @@ Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& out = Tensor(
 [[nodiscard]] Tensor matrix_sqrt(const Tensor& A);  // sqrtm (principal)
 [[nodiscard]] Tensor matrix_pow(const Tensor& A, float p); // A^p = exp(p * log(A)) or direct
 
+// Cholesky solve for A = L L^T (L from cholesky), solve A x = b (forward + back sub).
+[[nodiscard]] Tensor cholesky_solve(const Tensor& L, const Tensor& b);
+
+// Log det (2 * sum log(diag(L)) for SPD via cholesky, or LU).
+[[nodiscard]] float logdet(const Tensor& a);
+
 // =============================================================================
 // EXTENDED QUALITY DOCUMENTATION AND IMPLEMENTATION NOTES FOR LINALG
 // =============================================================================

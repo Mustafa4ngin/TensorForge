@@ -1047,4 +1047,40 @@ Tensor pinv_rank(const Tensor& a, float tol=1e-6f) {
     return Tensor({(float)r});
 }
 
+Tensor cholesky_solve(const Tensor& L, const Tensor& b) {
+    // L lower triangular from cholesky, solve L y = b then L^T x = y
+    size_t n = L.dim(0);
+    Tensor y({n});
+    const float* lp = L.data_ptr();
+    const float* bp = b.data_ptr();
+    float* yp = y.data_ptr();
+    for (size_t i = 0; i < n; ++i) {
+        float s = bp[i];
+        for (size_t j = 0; j < i; ++j) s -= lp[i * n + j] * yp[j];
+        yp[i] = s / lp[i * n + i];
+    }
+    Tensor x({n});
+    float* xp = x.data_ptr();
+    for (int i = n - 1; i >= 0; --i) {
+        float s = yp[i];
+        for (size_t j = i + 1; j < n; ++j) s -= lp[j * n + i] * xp[j]; // L^T
+        xp[i] = s / lp[i * n + i];
+    }
+    return x;
+}
+
+float logdet(const Tensor& a) {
+    // via cholesky if possible
+    try {
+        Tensor L = cholesky(a);
+        const float* lp = L.data_ptr();
+        size_t n = a.dim(0);
+        float ld = 0.0f;
+        for (size_t i = 0; i < n; ++i) ld += std::log(std::max(lp[i * n + i], 1e-12f));
+        return 2.0f * ld;
+    } catch (...) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+}
+
 } // namespace tf
