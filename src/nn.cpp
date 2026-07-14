@@ -1015,7 +1015,7 @@ Tensor sigmoid(const Tensor& x) {
     return y;
 }
 
-Tensor softplus(const Tensor& x, float beta = 1.0f) {
+Tensor softplus(const Tensor& x, float beta) {
     Tensor y(x.shape());
     const float* xp = x.data_ptr();
     float* yp = y.data_ptr();
