@@ -364,52 +364,33 @@ Tensor corrcoef_matrix(const Tensor& x) {
 }
 
 
-std::tuple<Tensor, Tensor, Tensor> pca(const Tensor& x, size_t n_components) {
-    if (x.ndim() != 2) throw std::invalid_argument("pca: 2D [n_samples, n_features]");
-    size_t n = x.dim(0), d = x.dim(1);
-    // center
-    Tensor mu = Tensor::zeros({d});
-    const float* xp = x.data_ptr();
-    float* mup = mu.data_ptr();
-    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d + j];
-    for (size_t j=0; j<d; ++j) mup[j] /= n;
-    Tensor xc = Tensor::zeros({n, d});
-    float* xcp = xc.data_ptr();
-    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d + j] = xp[i*d + j] - mup[j];
-    auto [U, S, Vt] = svd(xc, false);
-    // components = Vt^T first n_comp
-    size_t k = std::min(n_components, (size_t)S.numel());
-    Tensor components = Tensor::zeros({k, d});
-    const float* vtp = Vt.data_ptr();
-    float* cp = components.data_ptr();
-    for (size_t i=0; i<k; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];  // approx Vt rows
-    Tensor explained = Tensor::zeros({k});
-    float* ep = explained.data_ptr();
-    const float* ssp = S.data_ptr();
-    float total = 0.0f; for (size_t i=0; i<S.numel(); ++i) total += ssp[i]*ssp[i];
-    for (size_t i=0; i<k; ++i) ep[i] = (total > 0 ? (ssp[i]*ssp[i])/total : 0.0f);
-    return {components, explained, mu};
+Tensor mahalanobis_distance(const Tensor& x, const Tensor& mu, const Tensor& cov) {
+    // Support vector or matrix [n, d]
+    Tensor diff = sub(x, mu);
+    if (diff.ndim() == 1) {
+        // single vector
+        Tensor inv_cov = pinv(cov);
+        Tensor tmp = matmul(diff.reshape({1, diff.numel()}), inv_cov);
+        float d2 = dot(tmp.reshape({diff.numel()}), diff);
+        Tensor res({1});
+        res.data_ptr()[0] = d2;
+        return res;
+    }
+    // batch
+    size_t n = diff.dim(0), d = diff.dim(1);
+    Tensor inv_cov = pinv(cov);
+    Tensor res({n});
+    float* rp = res.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        // extract row i as vector (simplified view)
+        Tensor row({d});
+        float* rowp = row.data_ptr();
+        const float* dp = diff.data_ptr() + i * d;
+        for (size_t j=0; j<d; ++j) rowp[j] = dp[j];
+        Tensor tmp = matmul(row.reshape({1, d}), inv_cov);
+        rp[i] = dot(tmp.reshape({d}), row);
+    }
+    return res;
 }
-
-
-Tensor pca_components(const Tensor& x, size_t k=2) {
-    if (x.ndim() != 2) throw std::invalid_argument("pca 2D");
-    size_t n = x.dim(0), d = x.dim(1);
-    Tensor mu = Tensor::zeros({d});
-    const float* xp = x.data_ptr();
-    float* mup = mu.data_ptr();
-    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) mup[j] += xp[i*d+j];
-    for (size_t j=0; j<d; ++j) mup[j] /= n;
-    Tensor xc({n,d});
-    float* xcp = xc.data_ptr();
-    for (size_t i=0; i<n; ++i) for (size_t j=0; j<d; ++j) xcp[i*d+j] = xp[i*d+j] - mup[j];
-    auto [U,S,Vt] = svd(xc, false);
-    Tensor comp({k, d});
-    const float* vtp = Vt.data_ptr();
-    float* cp = comp.data_ptr();
-    for (size_t i=0; i<k && i<d; ++i) for (size_t j=0; j<d; ++j) cp[i*d + j] = vtp[j*d + i];
-    return comp;
-}
-
 
 } // namespace tf

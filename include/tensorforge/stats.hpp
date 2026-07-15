@@ -44,6 +44,9 @@ float iqr(const Tensor& a);
 Tensor covariance_matrix(const Tensor& x);  // [N,D] -> [D,D] sample cov
 Tensor corrcoef_matrix(const Tensor& x);    // normalized cov (diag=1)
 
+// Mahalanobis distance (squared) for vectors or batch [n,d] using pinv for inv(cov).
+[[nodiscard]] Tensor mahalanobis_distance(const Tensor& x, const Tensor& mu, const Tensor& cov);
+
 // =============================================================================
 // EXTENDED QUALITY DOCUMENTATION AND NOTES FOR STATS (additional)
 // =============================================================================

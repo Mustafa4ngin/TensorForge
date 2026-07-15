@@ -403,31 +403,6 @@ Tensor stationary_iter(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t
     return x;
 }
 
-Tensor richardson(const Tensor& A, const Tensor& b, float omega=0.5f, size_t maxit=50, float tol=1e-6f) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; for (size_t i=0; i<n; ++i) rn += r.data_ptr()[i]*r.data_ptr()[i];
-        if (std::sqrt(rn) < tol) break;
-        x = add(x, mul(r, omega));
-    }
-    return x;
-}
-
-Tensor stationary_iter(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=100) {
-    size_t n = A.dim(0);
-    Tensor x = Tensor::zeros({n});
-    for (size_t it=0; it<maxit; ++it) {
-        Tensor r = sub(b, matmul(A, x.reshape({n,1})).reshape({n}));
-        float rn = 0; const float* rp = r.data_ptr();
-        for (size_t i=0; i<n; ++i) rn += rp[i]*rp[i];
-        if (std::sqrt(rn) < tol) break;
-        x = add(x, mul(r, 0.1f));
-    }
-    return x;
-}
-
 Tensor jacobi(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=100) {
     size_t n = A.dim(0);
     Tensor x = Tensor::zeros({n});
