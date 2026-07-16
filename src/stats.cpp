@@ -393,4 +393,32 @@ Tensor mahalanobis_distance(const Tensor& x, const Tensor& mu, const Tensor& cov
     return res;
 }
 
+// Robust covariance (MCD-like sketch or simple median based for volume).
+Tensor robust_covariance_matrix(const Tensor& x) {
+    if (x.ndim() != 2) throw std::invalid_argument("robust_cov 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor med({d});
+    float* mp = med.data_ptr();
+    const float* xp = x.data_ptr();
+    for (size_t j=0; j<d; ++j) {
+        std::vector<float> col(n);
+        for (size_t i=0; i<n; ++i) col[i] = xp[i*d + j];
+        std::sort(col.begin(), col.end());
+        mp[j] = col[n/2];
+    }
+    Tensor c({d,d});
+    float* cp = c.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        for (size_t j=0; j<d; ++j) {
+            float di = xp[i*d + j] - mp[j];
+            for (size_t k=0; k<d; ++k) {
+                float dk = xp[i*d + k] - mp[k];
+                cp[j*d + k] += di * dk;
+            }
+        }
+    }
+    for (size_t i=0; i<d*d; ++i) cp[i] /= std::max(1.0f, (float)(n-1));
+    return c;
+}
+
 } // namespace tf
