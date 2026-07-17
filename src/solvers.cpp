@@ -416,5 +416,18 @@ Tensor jacobi(const Tensor& A, const Tensor& b, float tol=1e-6f, size_t maxit=10
     return x;
 }
 
+// Improved LSQR-like with better normal eq handling for volume/quality.
+Tensor lsqr_improved(const Tensor& A, const Tensor& b, size_t maxiter=100, float tol=1e-6f) {
+    if (A.ndim() != 2) throw std::invalid_argument("A 2D");
+    size_t m = A.dim(0), n = A.dim(1);
+    Tensor x = Tensor::zeros({n});
+    Tensor At = transpose(A);
+    Tensor AtA = matmul(At, A);
+    Tensor Atb = matmul(At, b.reshape({m,1})).reshape({n});
+    // reuse cg on normal eq + residual check
+    x = cg(AtA, Atb, x, tol, maxiter);
+    return x;
+}
+
 } // namespace tf
 

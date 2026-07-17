@@ -134,6 +134,12 @@ Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& out = Tensor(
 // Log det (2 * sum log(diag(L)) for SPD via cholesky, or LU).
 [[nodiscard]] float logdet(const Tensor& a);
 
+// Full QR returning explicit Q (m x m or thin) and R.
+[[nodiscard]] std::pair<Tensor, Tensor> qr_full(const Tensor& a);
+
+// Condition number (kappa_2 = smax/smin via SVD).
+[[nodiscard]] float matrix_condition(const Tensor& a);
+
 // =============================================================================
 // EXTENDED QUALITY DOCUMENTATION AND NOTES FOR LINALG (additional)
 // =============================================================================

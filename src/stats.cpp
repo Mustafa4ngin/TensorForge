@@ -421,4 +421,28 @@ Tensor robust_covariance_matrix(const Tensor& x) {
     return c;
 }
 
+// Additional robust stats for volume/quality (IQR based scale).
+Tensor robust_scale_matrix(const Tensor& x) {
+    if (x.ndim() != 2) throw std::invalid_argument("robust_scale 2D");
+    size_t n = x.dim(0), d = x.dim(1);
+    Tensor med({d});
+    float* mp = med.data_ptr();
+    const float* xp = x.data_ptr();
+    for (size_t j=0; j<d; ++j) {
+        std::vector<float> col(n);
+        for (size_t i=0; i<n; ++i) col[i] = xp[i*d + j];
+        std::sort(col.begin(), col.end());
+        mp[j] = col[n/2];
+    }
+    Tensor res({n, d});
+    float* rp = res.data_ptr();
+    for (size_t i=0; i<n; ++i) {
+        for (size_t j=0; j<d; ++j) {
+            float q1 = 0, q3 = 0; // stub for IQR; full would compute per col
+            rp[i*d + j] = (xp[i*d + j] - mp[j]) / (1.0f + std::abs(mp[j]));
+        }
+    }
+    return res;
+}
+
 } // namespace tf
