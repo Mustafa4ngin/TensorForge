@@ -140,6 +140,9 @@ Tensor addmm(const Tensor& mat1, const Tensor& mat2, const Tensor& out = Tensor(
 // Condition number (kappa_2 = smax/smin via SVD).
 [[nodiscard]] float matrix_condition(const Tensor& a);
 
+// Full determinant via LU (sign from pivots) or Cholesky for SPD.
+[[nodiscard]] float det(const Tensor& a);
+
 // =============================================================================
 // EXTENDED QUALITY DOCUMENTATION AND NOTES FOR LINALG (additional)
 // =============================================================================

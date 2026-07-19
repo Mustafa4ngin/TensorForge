@@ -961,40 +961,4 @@ std::vector<Tensor*> MultiHeadAttention::parameters() {
 
 } // namespace nn
 
-// Modern activations for volume and quality (GELU, Swish, HardSwish).
-Tensor gelu(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i = 0; i < x.numel(); ++i) {
-        float v = xp[i];
-        yp[i] = 0.5f * v * (1.0f + std::tanh(std::sqrt(2.0f / M_PI) * (v + 0.044715f * v * v * v)));
-    }
-    return y;
-}
-
-Tensor swish(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i = 0; i < x.numel(); ++i) {
-        float v = xp[i];
-        yp[i] = v / (1.0f + std::exp(-v));
-    }
-    return y;
-}
-
-Tensor hardswish(const Tensor& x) {
-    Tensor y(x.shape());
-    const float* xp = x.data_ptr();
-    float* yp = y.data_ptr();
-    for (size_t i = 0; i < x.numel(); ++i) {
-        float v = xp[i];
-        if (v <= -3.0f) yp[i] = 0.0f;
-        else if (v >= 3.0f) yp[i] = v;
-        else yp[i] = v * (v + 3.0f) / 6.0f;
-    }
-    return y;
-}
-
 } // namespace tf
